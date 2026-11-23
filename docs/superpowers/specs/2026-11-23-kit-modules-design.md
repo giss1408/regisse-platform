@@ -132,7 +132,7 @@ Exact class and function names; whether `guards` is a module or part of `authcli
 5. **Erase API:** one `erase(phone=..., user_id=...)` that sends exactly one of them (the auth service accepts either).
 6. **Sync support:** a real sync client, not `asyncio.run` around the async one (it would break inside supermarket's workers).
 
-## Decisions only the owner can make
+## Decisions by the owner
 
-1. Fidelia and supermarket each have a switch that lets money writes through when auth is down (default: refuse). Keep it in the kit as the explicit `fail_open` argument (my proposal: parity, off by default), or remove it so money actions ALWAYS fail closed?
-2. Is flariane (live) out of this first wave, as proposed?
+1. **Decided (2026-11-23): keep `fail_open`, off by default.** The kit offers it as an explicit argument a product passes from its own setting; it is off unless the owner sets it, and every use is logged. Fidelia and supermarket keep their existing switches (`FIDELIA_SSO_MONEY_FAIL_CLOSED`, `SSO_MONEY_FAIL_CLOSED`) wired to it with unchanged defaults; scolaris gains the same capability, also off.
+2. **Open: is flariane (live) out of the first wave?** Proposed: yes (it keeps its own copy until it has its own plan, staging rehearsal and rollback).
