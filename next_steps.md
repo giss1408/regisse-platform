@@ -618,3 +618,9 @@ eventAfrik branch `platform/vendor-dashboard` (from `platform/organizer-dashboar
 **Verified:** `tests/e2e_eventafrik_vendors.mjs` **35/35** in real Chrome through real auth with the team verifying and suspending via the admin API (`tests/vendor_admin.sh seed|verify|suspend`): hidden until verified, filters, blocked days hide a vendor for that date, profile edits move her between cities, suspension removes her and the page 404s, hostile names escaped, 390 px layout; smoke tests along the way; web unit tests 17 (calendar maths), vendor API tests 5.
 **Not built:** quotes and invoices, orders and deposits, reviews, iCal/Google Calendar sync, search by name. Payment aggregator still open.
 
+## Step 42: eventAfrik quotes and invoices (2026-11-25)
+
+eventAfrik branch `platform/quotes-invoices` (from `platform/vendor-dashboard`), committed, not pushed. Migration 0003 (`quote`, `quote_line`, `invoice`, `invoice_payment`). Vendor: `/app/prestataire/devis`, `/factures`; client: `/d/<token>` (accept, decline, deposit and balance, receipt, order tracker, prints to PDF). Settlement now also settles invoice payments (same signed webhook, once, exact amount; excess is `disputed`). Commission `EVA_VENDOR_COMMISSION_BPS=800` on online payments.
+**Verified:** backend **85 passed** (36 new), web unit tests 22, `tests/e2e_eventafrik_quotes.mjs` **32/32** in real Chrome through real auth, plus the same flow run by hand in the owner's Chrome (draft with VAT, send, accept, deposit with receipt, commission, progress, cash, invoice paid). Two real bugs found and fixed on the way: a `<form>` inside a `<p>` (hydration error #418) and an untouched pre-filled row rejecting a one-line quote.
+**Not built:** vendor payouts, credit notes and refunds, server-side PDF, quotes tied to an event, Ivorian tax-invoice mentions (check with an accountant before vendors rely on it as a tax invoice). Payment aggregator still open.
+
