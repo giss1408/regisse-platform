@@ -605,3 +605,10 @@ Owner direction: "implement the Phase 1 MVP, make the best assumptions; security
 **Not done:** production hostname and Cloudflare, `SANDBOX_UI` off and `EVA_PAYMENT_MODE=live` with the aggregator, animated templates, organizer web dashboard, USSD page, languages other than French.
 **Docker note:** Docker Desktop restarted while I worked; infra containers needed `docker start`. The web image uses Node 24 (the lockfile must come from the same npm major).
 
+## Step 40: eventAfrik organizer dashboard on the web (2026-11-25)
+
+`eventAfrik/web` under `/app` (+ `/connexion`, `/inscription`, `/activation`, `/mot-de-passe`), committed on eventAfrik branch `platform/organizer-dashboard` (from `platform/phase1-backend`), not pushed. Container `eventafrik-site` now also gets `AUTH_URL=http://auth-web:8000`.
+**Built:** sign-in/sign-up/activation/reset/forced password change against `auth`; httpOnly cookies scoped to `/app`; refresh in the proxy with one refresh per token per burst; events list, creation (celebration vs hommage), overview with publish checklist, programme with Google Maps pin paste, guests (paste from Excel, WhatsApp link per guest, answers, filters, Excel export), cagnotte (balance, moderation, Excel export, withdrawals with password at each step and the funeral double signature), committee, settings. API gained `GET /v1/events/{id}/guests?links=true`.
+**Verified:** `tests/e2e_eventafrik_dashboard.mjs` **33/33** in real Chrome (incl. cookie flags, wrong password, step-up refusal, foreign event 404, six parallel requests with an expired access token renewing once, logout), guest journeys 16/16, web unit tests 11, API suite 48, no overflow at 390 px.
+**Open:** single site process only (see docs/design.md); `auth` client-address hops when web and mobile share `auth` in production; vendor dashboard and platform-admin screens; `SANDBOX_UI` off and the aggregator before real money.
+

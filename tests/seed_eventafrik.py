@@ -100,4 +100,6 @@ eva.post(f"/v1/events/{f['id']}/publish", headers=me)
 g = eva.post(f"/v1/events/{f['id']}/guests", headers=me, json={"guests": [{"display_name": "Oncle Paul", "phone": "0702020202", "party_size": 2}]}).json()["created"][0]
 out["funeral_invite"] = eva.get(f"/v1/events/{f['id']}/guests/{g['id']}/invite", headers=me).json()["link"].rsplit("/", 1)[1]
 out["funeral_slug"] = f["slug"]
+out["org_phone"] = ow
+out["org_password"] = PW
 print("SEED " + json.dumps(out))
