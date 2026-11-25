@@ -53,6 +53,16 @@ DEFAULT_PRODUCTS: dict = {
         "top_admin_roles": ["platform_admin"],
         "service_staff_roles": ["director", "accountant", "secretary", "teacher"],
     },
+    # Events (weddings, baptisms, funerals, corporate) for Côte d'Ivoire, Cameroon, Senegal. Organizers (and the vendors, who are organizers with a
+    # vendor profile in the product) sign up themselves, phone-first. The product's committee seats are linked by phone number inside the product,
+    # so it needs no staff endpoint. The team (`platform_admin`, authenticator code required) runs the relay and verifies vendors.
+    "eventafrik": {
+        "apps": {"organizer": ["organizer"], "admin": ["platform_admin"]},
+        "self_register": {"app": "organizer", "role": "organizer"},
+        "totp_roles": ["platform_admin"],
+        "admin_roles": ["platform_admin"],
+        "top_admin_roles": ["platform_admin"],
+    },
 }
 
 
