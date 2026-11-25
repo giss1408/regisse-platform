@@ -631,3 +631,10 @@ eventAfrik branch `platform/cards-engine` (from `platform/quotes-invoices`), com
 **Bugs found and fixed:** preview inheriting dashboard styles (moved to a bare route group), intro title size lost to a global `h2` rule, click tile hidden until an invitation was marked sent.
 **Not built:** animated MP4 export, music (licensing), photo in the WhatsApp preview (WebP unsupported by the image generator), face recognition (decided against: biometric data), seating chart, carpooling, photo album, registry, USSD, EUR/USD cards. Payment aggregator still open.
 
+## Step 44: eventAfrik music, Status video, photo in the link preview (2026-11-25)
+
+eventAfrik branch `platform/status-video-music` (from `platform/cards-engine`), committed, not pushed. Migration 0006 (`event.music`). Three original loops (`web/scripts/make-music.py` -> `web/public/music/*.mp3`: kora, fete, recueil), `/app/evenements/<id>/statut.mp4` (ffmpeg in the site image, one render at a time, cache 15 min), photo in `opengraph-image` through `sharp`. Site container now 1 GB / 1.5 CPU (was 384 MB / 0.75), image 348 MB (was 216).
+**Verified:** backend **98 passed**, web unit tests 29, `tests/e2e_eventafrik_music_video.mjs` **20/20**, plus by hand in the owner's Chrome (music starts only after a real tap and can be cut; the preview image with the photo; the video's frames pulled out with ffmpeg: cloth closed, parting, full card, fade-out). Video render 10 to 17 s (it was 39 s before cutting layers and resolution).
+**Owner to do:** listen to the three loops (I cannot judge them by ear); decide whether to license real tracks later (replace a file in `web/public/music/`, same name).
+**Not built:** licensed or uploaded music, per-template CSS art in the video (candle, olive branch), a separate render worker (do it if video demand grows), seating chart, carpooling, photo album, registry, USSD, EUR/USD. Payment aggregator still open.
+
