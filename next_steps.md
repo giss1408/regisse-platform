@@ -612,3 +612,9 @@ Owner direction: "implement the Phase 1 MVP, make the best assumptions; security
 **Verified:** `tests/e2e_eventafrik_dashboard.mjs` **33/33** in real Chrome (incl. cookie flags, wrong password, step-up refusal, foreign event 404, six parallel requests with an expired access token renewing once, logout), guest journeys 16/16, web unit tests 11, API suite 48, no overflow at 390 px.
 **Open:** single site process only (see docs/design.md); `auth` client-address hops when web and mobile share `auth` in production; vendor dashboard and platform-admin screens; `SANDBOX_UI` off and the aggregator before real money.
 
+## Step 41: eventAfrik vendor space and directory on the web (2026-11-25)
+
+eventAfrik branch `platform/vendor-dashboard` (from `platform/organizer-dashboard`), committed, not pushed. Pages `/app/prestataire` (profile), `/app/prestataire/calendrier` (tick unavailable days, one save per month), `/app/prestataires` (directory: trade, city, "libre le" a date), `/app/prestataires/<slug>` (read-only calendar, WhatsApp contact). API: `GET /v1/vendor/me/blocked-dates`.
+**Verified:** `tests/e2e_eventafrik_vendors.mjs` **35/35** in real Chrome through real auth with the team verifying and suspending via the admin API (`tests/vendor_admin.sh seed|verify|suspend`): hidden until verified, filters, blocked days hide a vendor for that date, profile edits move her between cities, suspension removes her and the page 404s, hostile names escaped, 390 px layout; smoke tests along the way; web unit tests 17 (calendar maths), vendor API tests 5.
+**Not built:** quotes and invoices, orders and deposits, reviews, iCal/Google Calendar sync, search by name. Payment aggregator still open.
+
