@@ -2,6 +2,7 @@
 # eventAfrik vendor e2e support, through real auth and the real API.
 #   vendor_admin.sh seed                      -> VENDOR {"vendor_phone","planner_phone","password"}: two activated organizers
 #   vendor_admin.sh verify|suspend "Business name"   -> the platform team's decision
+#   vendor_admin.sh event-verify|event-unverify <event id>   -> the "page vérifiée" badge
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT/infra"; set -a; source .env; source secrets/e2e_auth.env; set +a

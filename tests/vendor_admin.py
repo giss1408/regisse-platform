@@ -86,6 +86,11 @@ if mode == "seed":
     vendor, planner = ("07%08d" % random.randint(10000000, 99999999) for _ in range(2))
     organizer(vendor, "Mariam Traoré"); organizer(planner, "Awa Koné")
     print("VENDOR " + json.dumps({"vendor_phone": vendor, "planner_phone": planner, "password": PW}))
+elif mode in ("event-verify", "event-unverify"):  # <event id>
+    code, astep = next_totp(secret, astep)
+    s, t = login(admin_ph, PW, "eventafrik", "admin", totp=code)
+    r = eva.post(f"/v1/admin/events/{sys.argv[2]}/{mode.split('-')[1]}", headers=H(t["access_token"]))
+    print("VENDOR " + json.dumps({"status": r.status_code, **(r.json() if r.status_code < 500 else {})}))
 else:  # verify | suspend <business name>
     name = " ".join(sys.argv[2:])
     code, astep = next_totp(secret, astep)
