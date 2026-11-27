@@ -11,6 +11,17 @@ Before the infrastructure goes live, people can use each service in a browser or
 - The same build and container work later at `scolaris.regisse.com` and `supermarket.regisse.com` (settings of the host change, the app code does not).
 - Android and iOS behave as before.
 
+## Parity rule (owner, 2026-11-27)
+Each mobile function is provided 1:1 in the web wherever a browser can do it. Where it cannot, give the common-sense substitute; nothing disappears without the screen saying what to do instead. Prefer the simple solution over extra machinery.
+
+| On the phone | In the browser |
+|---|---|
+| Supermarket raises screen brightness for the loyalty card | a line asking to raise it; keeping the screen awake still works where the browser allows |
+| "Open settings" for location | how to allow location in the browser |
+| Secure storage for the sign-in | Scolaris: the tab's session storage; supermarket: browser storage |
+| Gallery for the school logo | the browser's file chooser |
+| Call, WhatsApp, copy buttons | the same links and clipboard (a computer needs an app able to call) |
+
 ## Non-goals
 - Public hosting, DNS, Cloudflare, HTTPS certificates (the go-live step).
 - Other products. Staff web pages for supermarket beyond the existing `/admin/` and `/platform/`.
