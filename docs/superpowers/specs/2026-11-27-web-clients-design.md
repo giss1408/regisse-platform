@@ -46,7 +46,7 @@ One address per product, so no CORS change in `auth` or the products.
 | Body limit | 6 MB | 6 MB |
 
 **Sign-in routes on the web host:** only `/auth/v1/{login,refresh,logout,register,activate,step-up,password/change,password/reset-request}`, `/auth` removed, Host set to the auth host. Any other `/auth` path answers 404. If an app turns out to call another route, add that one route.
-`/internal/*`, `/api/internal/*`, `/metrics`, `/admin`, `/platform` are never reachable on a web host. (Scolaris team routes under `/api/v1/admin/*` stay: the app uses them and the API protects them.)
+Never reachable on a web host: internal routes, `/metrics`, API documentation (`/docs`, `/openapi.json`, `/api/schema/`), incoming webhooks, and supermarket's Django `/admin/` and `/platform/` pages. (The Scolaris team's API routes under `/api/v1/platform/*` stay: the app uses them and the API protects them.)
 
 **Build and container.** In each product: `app/web/`, a multi-stage Dockerfile (pinned Flutter 3.24.2 image, then a pinned static web server), a `site` service in `compose.platform.yaml` (non-root, read-only, no capabilities, health check, small memory limit), and the Caddy snippet in `deploy/`, copied to `platform/infra/conf.d/<product>-web.caddy`.
 The build gets relative API addresses; the app resolves them against the page's own address at run time. Mobile builds keep their full addresses.
@@ -58,7 +58,7 @@ The start page and service worker files are not cached by the browser, so a new 
 ## Scolaris changes
 - Replace the `dart:io` use in `core/errors.dart` with code that works on both.
 - Logo: tell PNG from JPEG by the file's first bytes (in a browser the file path has no extension).
-- **Sign-in lasts as long as the tab** (decided): the refresh token goes in `sessionStorage` on the web, secure storage on phones. This applies to staff, parents and the team. A reload keeps the session. A duplicated tab must not reuse the token (auth ends a session when a refresh token is used twice): the copy notices that the original is still open, drops its copy and shows the sign-in page, and the original stays signed in.
+- **Sign-in lasts as long as the tab** (decided): the refresh token goes in `sessionStorage` on the web, secure storage on phones. This applies to staff, parents and the team. A reload keeps the session; a browser's "reopen closed tab" or session restore may also bring it back, so the sign-out button remains the way to leave a shared computer. A duplicated tab must not reuse the token (auth ends a session when a refresh token is used twice): the copy notices that the original is still open, drops its copy and shows the sign-in page, and the original stays signed in.
 - A reload returns to the same page (today the router goes through `/splash` and loses it).
 
 ## Supermarket changes
