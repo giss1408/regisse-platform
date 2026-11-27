@@ -37,6 +37,10 @@ $( [ -n "$max_body" ] && printf '\t# A body whose declared size is over the limi
 	respond @private 404
 $( [ -n "$admin_ips" ] && printf '\t# The low-level admin only from these addresses (client_ip is the real client behind Cloudflare once the trusted ranges are configured).\n\t@admin_blocked {\n\t\tpath /admin/*\n\t\tnot client_ip %s\n\t}\n\trespond @admin_blocked "Forbidden" 403\n' "$admin_ips" )
 	reverse_proxy ${upstream} {
+		# uvicorn drops a connection idle for 5 s: drop it first, or a request sent at that moment is lost (502).
+		transport http {
+			keepalive 4s
+		}
 		health_uri /healthz
 		health_interval 5s
 		health_passes 1

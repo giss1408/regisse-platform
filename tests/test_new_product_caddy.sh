@@ -11,6 +11,7 @@ echo "$PLAIN" | grep -q "admin_blocked" && bad "plain has an allowlist" || ok ".
 echo "$FULL" | grep -q "max_size 6MB" && echo "$FULL" | grep -q "not client_ip 203.0.113.0/24 2001:db8::/32" && ok "--max-body and --admin-ips appear in the snippet" || bad "flags"
 echo "$FULL" | grep -q "path /admin/\*" && ! echo "$FULL" | grep -q "path /admin/\* /platform" && ok "the allowlist covers /admin/ only: the product's own dashboard is protected by sign-in and authenticator code" || bad "paths"
 echo "$PLAIN" | grep -q "@private path /internal/\* /api/internal/\*" && ok "the private routes stay hidden" || bad "private"
+echo "$PLAIN" | grep -q "keepalive 4s" && echo "$FULL" | grep -q "keepalive 4s" && ok "the proxy drops an idle connection before uvicorn (5 s) does: no lost request (502)" || bad "keepalive"
 # Caddy validates the whole thing, with the real Caddyfile layout (global block + import of the snippet)
 mkdir -p "$T/conf.d" "$T/global.d"; printf '%s\n' "$FULL" > "$T/conf.d/zzz.caddy"
 sed 's#/etc/caddy#/cfg#g' "$ROOT/infra/Caddyfile" > "$T/Caddyfile"
