@@ -11,6 +11,7 @@ CADDY_IP=$(docker inspect infra-caddy-1 --format '{{(index .NetworkSettings.Netw
 export DIRECTOR_PHONE="07$(printf '%08d' $((RANDOM*RANDOM % 100000000)))"
 export PARENT_PHONE="05$(printf '%08d' $((RANDOM*RANDOM % 100000000)))"
 export TEACHER_PHONE="07$(printf '%08d' $((RANDOM*RANDOM % 100000000)))"
+# JOURNEY=school runs the school-settings journey instead (e2e_scolaris_school.mjs).
 # SEED_ONLY=1 creates the school and its accounts, then stops.
 # HEADFUL=1 shows the browser window.
 # REUSE=1 runs the journey again on the accounts of the previous run (no new school).
@@ -27,7 +28,8 @@ grep -E "passed, [0-9]+ failed" "$WORK/seed.log"
 fi
 [ "${SEED_ONLY:-0}" = 1 ] && { echo "seeded: accounts in $WORK/phones.env"; exit 0; }
 echo "== the browser journey"
-cp "$ROOT/tests/flutter_web.mjs" "$ROOT/tests/e2e_scolaris_web.mjs" "$WORK/"
+JOURNEY="${JOURNEY:-web}"
+cp "$ROOT/tests/flutter_web.mjs" "$ROOT/tests/e2e_scolaris_$JOURNEY.mjs" "$WORK/"
 # the picture to upload sits beside the journey: headless Chrome may not read inside ~/Development (macOS privacy rules)
 cp "$ROOT/../scolaris/app/web/icons/Icon-192.png" "$WORK/logo.png"
-(cd "$WORK" && PASSWORD="Ecole-Pass-2026x" SHOTS="$WORK/shots" LOGO="$WORK/logo.png" HTTP_PORT="${HTTP_PORT:-8080}" node e2e_scolaris_web.mjs)
+(cd "$WORK" && PASSWORD="Ecole-Pass-2026x" SHOTS="$WORK/shots" LOGO="$WORK/logo.png" HTTP_PORT="${HTTP_PORT:-8080}" node "e2e_scolaris_$JOURNEY.mjs")

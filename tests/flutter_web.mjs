@@ -59,6 +59,7 @@ export async function enable(page, timeout = 90000) {
 export async function open(page, url) {
   await page.goto(url, { waitUntil: "load" });
   await enable(page);
+  await sleep(1500); // the first screen is still settling: typing now can lose characters
 }
 export async function reload(page) {
   await page.reload({ waitUntil: "load" });
@@ -112,6 +113,13 @@ export async function tap(page, label, options) {
   const n = await find(page, label, options);
   await page.mouse.click(n.x, n.y);
   await sleep(400);
+}
+
+// Scrolls the middle of the page: a row behind the bottom bar is "on screen" for the accessibility tree but a click there hits the bar.
+export async function scroll(page, dy) {
+  await page.mouse.move(page.viewport().width / 2, page.viewport().height / 2);
+  await page.mouse.wheel({ deltaY: dy });
+  await sleep(800);
 }
 
 export async function fill(page, label, value) {
