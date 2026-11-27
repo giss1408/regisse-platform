@@ -54,4 +54,20 @@ else
 fi
 c=$(curl -s -o /dev/null --max-time 20 -w '%{http_code}' -H "Host: $p.localhost" -X POST --data-binary "@$T/big" "$B$big_route")
 [ "$c" = 413 ] && ok || bad "a 7 MB body -> $c (wanted 413)"
+# uvicorn and gunicorn close a connection idle for 5 s or less; the proxy must drop it first, or a request sent at that moment is lost (502).
+late=$(docker exec "$edge" caddy adapt --config /cfg/Caddyfile --adapter caddyfile 2>/dev/null | python3 -c '
+import json, sys
+bad = []
+def walk(x):
+    if isinstance(x, dict):
+        if x.get("handler") == "reverse_proxy":
+            dials = [u.get("dial", "") for u in x.get("upstreams", [])]
+            idle = x.get("transport", {}).get("keep_alive", {}).get("idle_timeout")
+            if any(d.endswith(":8000") for d in dials) and not (idle and idle <= 4_000_000_000):
+                bad.extend(dials)
+        for v in x.values(): walk(v)
+    elif isinstance(x, list):
+        for v in x: walk(v)
+walk(json.load(sys.stdin)); print(" ".join(bad))' || echo "adapt failed")
+[ -z "$late" ] && ok || bad "connections to $late are kept longer than the server keeps them (need keepalive 4s or less)"
 echo "web hosts ($p): $pass passed, $failn failed"; [ "$failn" -eq 0 ]
