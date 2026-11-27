@@ -130,7 +130,7 @@ auth.post("/v1/logout", json={"refresh_token": tok["refresh_token"]}, headers=d)
 r = sco.post(f"/v1/payments/{p2['id']}/cancel", headers=d, json={"reason": "Apres deconnexion"})
 check("money cannot be cancelled once her session was ended at auth, although the token has not expired", r.status_code == 403 and r.json()["detail"] == "session_ended", r.text)
 # ---- a teacher is linked to HER class and subject (permissions)
-tp = "07%08d" % random.randint(10000000, 99999999)
+tp = os.environ.get("TEACHER_PHONE") or "07%08d" % random.randint(10000000, 99999999)  # a browser journey may choose it, to sign in as her
 made = sco.post("/v1/staff", headers=d, json={"display_name": "Prof E2E", "phone": tp, "role": "teacher"})
 check("the director enrols a teacher", made.status_code == 201, made.text)
 check("the team sends the WhatsApp code and the teacher activates", auth.post("/v1/activate", json={"phone": tp, "code": relay_code("activation", tp[-2:]), "password": PW}).status_code == 200)
