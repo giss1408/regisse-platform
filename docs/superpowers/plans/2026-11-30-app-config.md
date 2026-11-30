@@ -68,4 +68,4 @@ scolaris `messages`, `reminders`; supermarket `card`, `payment_numbers`; fidelia
 
 ### Task 5: Verify and document
 
-- [ ] Every suite and `flutter analyze`, compared with the baseline taken before Task 1; contract written to `platform/docs/app-config.md`.
+- [x] Every suite and `flutter analyze`, compared with the baseline taken before Task 1; contract written to `platform/docs/app-config.md`.
