@@ -7,9 +7,12 @@ services:
       context: .
       additional_contexts:
         kit: ../kit
-    image: auth-backend:local
+    image: ${AUTH_IMAGE:-auth-backend:local}
     container_name: auth-web
     env_file: .env.platform
+    # 0 only for a rollback (infra/scripts/deploy.sh): an older image cannot migrate a newer database
+    environment:
+      RUN_MIGRATIONS: ${RUN_MIGRATIONS:-1}
     # Hardening: nothing writable but /tmp, no capabilities, no privilege gain, bounded process count.
     read_only: true
     tmpfs: ["/tmp:size=16m,mode=1777"]
@@ -29,7 +32,7 @@ services:
 
   # Periodic jobs (number changes whose security delay passed take effect). Same image and env as web; no port, no Caddy route.
   scheduler:
-    image: auth-backend:local
+    image: ${AUTH_IMAGE:-auth-backend:local}
     container_name: auth-scheduler
     env_file: .env.platform
     command: ["python", "-m", "app.cli", "run-scheduler"]

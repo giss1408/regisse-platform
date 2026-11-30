@@ -14,4 +14,4 @@ COPY app ./app
 RUN useradd --create-home --uid 10001 auth
 USER auth
 EXPOSE 8000
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2 --proxy-headers --forwarded-allow-ips='*'"]
+CMD ["sh", "-c", "[ \"${RUN_MIGRATIONS:-1}\" = 0 ] || alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2 --proxy-headers --forwarded-allow-ips='*'"]
