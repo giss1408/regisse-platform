@@ -75,3 +75,26 @@ jobs:
         run: python3 -c "import yaml,sys; yaml.safe_load(open('infra/monitoring/alerts.yaml'))" || (pip install pyyaml && python3 -c "import yaml; yaml.safe_load(open('infra/monitoring/alerts.yaml'))")
       - name: No secrets tracked
         run: "! git ls-files | grep -E '(^|/)(\\.env|.*\\.generated\\.env)$|infra/secrets/.*\\.env$'"
+
+  # The image the servers run (infra/scripts/deploy.sh pulls it by commit). Only from main, only after every check above passed.
+  images:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [kit, auth, supply-chain, config]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      AUTH_IMAGE: ghcr.io/giss1408/auth-backend:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: docker build -t "$AUTH_IMAGE" --build-context kit=kit --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" auth
+      - name: No settings file or key inside
+        run: infra/scripts/check-image.sh "$AUTH_IMAGE"
+      - name: Publish
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$AUTH_IMAGE"
