@@ -1,0 +1,136 @@
+# Staging server: step by step
+
+Design: `superpowers/specs/2026-11-30-hetzner-staging-design.md`. Test data only. Who does a step is in brackets: **[you]** in a web
+console or on your Mac, **[server]** a command on the server (Claude asks before running any of these).
+
+Never paste a password, token or private key into a chat. Replace `<SERVER_IP>`, `<ADMIN>` (your new user name, e.g. `regis`).
+
+## 1. Before the server [you]
+
+1. An SSH key on your Mac: `ls ~/.ssh/id_ed25519.pub || ssh-keygen -t ed25519`.
+2. The encryption key for backups, kept on your Mac only: `brew install age rclone && age-keygen -o ~/regisse-backup-key.txt && chmod 600 ~/regisse-backup-key.txt`.
+   Note the line `public key: age1...`. Keep a copy of the file somewhere safe: without it the backups cannot be read.
+3. Cloudflare > R2: create the bucket `regisse-staging-backups`, then an API token with **Object Read & Write limited to that bucket**.
+   Note the Access Key ID, the Secret Access Key and your account's S3 endpoint.
+
+## 2. The server [you]
+
+Hetzner Console > Add Server: Germany, **Ubuntu 24.04**, **CPX22**, your public SSH key, name `regisse-staging`.
+Firewall (attach it at creation): inbound TCP 22 from **your IP only**, TCP 80 and 443 from anywhere. Nothing else.
+Your home IP can change: if SSH stops answering, update the rule.
+
+Cloudflare > DNS for `regisse.com`, **proxy off (grey cloud)**, A records (and AAAA if you use IPv6) to `<SERVER_IP>`:
+`auth-api.staging`, `scolaris-api.staging`, `scolaris.staging`.
+Proof: `dig +short scolaris.staging.regisse.com` prints `<SERVER_IP>`.
+
+## 3. First setup [server]
+
+The merge to `main` must be done and CI green (images published) before this.
+
+```
+scp platform/infra/scripts/server-setup.sh root@<SERVER_IP>:/root/
+ssh root@<SERVER_IP> "ADMIN_USER=<ADMIN> ADMIN_SSH_KEY='$(cat ~/.ssh/id_ed25519.pub)' bash /root/server-setup.sh"
+```
+Proof, in a **second terminal before closing anything**: `ssh <ADMIN>@<SERVER_IP> 'docker ps && swapon --show'` works, and
+`ssh root@<SERVER_IP>` is refused.
+
+```
+cd /srv/regisse
+git clone https://github.com/giss1408/regisse-platform.git platform
+git clone https://github.com/giss1408/scolaris.git scolaris
+cd platform/infra
+cp staging.env.example .env && chmod 600 .env && nano .env     # ACME_EMAIL, AGE_RECIPIENT, RCLONE_REMOTE=r2:regisse-staging-backups
+make init
+make up
+```
+Proof: `docker compose ps` shows caddy, postgres and redis healthy.
+
+## 4. Make the images public [you]
+
+GitHub > your profile > Packages > `auth-backend`, `scolaris-backend`, `scolaris-site` > Package settings > Change visibility >
+Public. Proof, on the server: `docker pull ghcr.io/giss1408/auth-backend:$(git -C /srv/regisse/platform rev-parse HEAD)`.
+
+## 5. Databases, settings, web address [server, in `/srv/regisse/platform/infra`]
+
+```
+scripts/new-product.sh auth
+scripts/make-product-env.sh auth ../auth/.env.platform --defaults ../auth/platform.env.defaults
+scripts/add-service-key.sh scolaris
+scripts/new-product.sh scolaris --max-body 6MB
+scripts/make-product-env.sh scolaris ../../scolaris/.env.platform --defaults ../../scolaris/platform.env.defaults
+../../scolaris/deploy/install-web.sh
+```
+Proof: neither `make-product-env.sh` run prints `EMPTY OR UNRESOLVED`.
+
+## 6. Backups, before the first deploy [server]
+
+A deploy backs up first, and a server refuses local-only backups, so this comes now. Type the R2 values yourself:
+
+```
+read -p "Access key id: " ID; read -sp "Secret access key: " SECRET; echo; read -p "S3 endpoint (https://...r2.cloudflarestorage.com): " EP
+rclone config create r2 s3 provider=Cloudflare access_key_id="$ID" secret_access_key="$SECRET" endpoint="$EP" acl=private no_check_bucket=true >/dev/null; unset SECRET
+scripts/backup.sh
+sudo scripts/install-backup-cron.sh
+```
+Proof: `backup.sh` ends with `pushed to r2:...`; `rclone ls r2:regisse-staging-backups` lists `.age` files only.
+
+## 7. Deploy [server]
+
+```
+scripts/deploy.sh auth "$(git -C /srv/regisse/platform rev-parse origin/main)"
+scripts/deploy.sh scolaris "$(git -C /srv/regisse/scolaris rev-parse origin/main)"
+docker exec -it auth-web python -m app.cli create-admin --phone <your number> --name "<your name>" --role super_admin
+```
+The last command asks for a password (12+ characters) and prints the authenticator secret: put it in your authenticator app now.
+
+A later version: `git -C <repo> fetch`, then `deploy.sh` with the new commit. Back one version: `scripts/deploy.sh scolaris --previous`.
+The database is not rolled back. If a release removed or renamed columns, restore the backup taken just before it.
+
+## 8. Checks [you, on your Mac]
+
+```
+for u in https://auth-api.staging.regisse.com/healthz https://scolaris-api.staging.regisse.com/healthz https://scolaris.staging.regisse.com/ \
+         "https://scolaris.staging.regisse.com/api/v1/app-config?app=scolaris&platform=web"; do curl -s -o /dev/null -w "%{http_code} $u\n" "$u"; done
+for p in 22 80 443 2019 5432 6379 8000; do nc -z -G 3 <SERVER_IP> $p 2>/dev/null && echo "open $p" || echo "closed $p"; done
+```
+Proof: four `200`; only 22, 80 and 443 open.
+
+Rollback drill, once a second version exists: deploy it, run `--previous`, check the site, deploy it again.
+
+## 9. Restore from R2 [you, on your Mac; the private key stays there]
+
+Right after a backup, on the server: `/srv/regisse/platform/infra/scripts/table-counts.sh db_scolaris > /tmp/scolaris.counts`.
+On the Mac, with the local platform running and an `rclone` remote `r2` set up as in step 6:
+
+```
+mkdir -p /tmp/r2-restore && rclone copy r2:regisse-staging-backups /tmp/r2-restore
+cd platform/infra
+{ grep -v '^BACKUP_DIR=' .env; echo BACKUP_DIR=/tmp/r2-restore; } > /tmp/r2-restore.env && chmod 600 /tmp/r2-restore.env
+INFRA_ENV=/tmp/r2-restore.env AGE_IDENTITY=$HOME/regisse-backup-key.txt scripts/restore-test.sh --counts /tmp/r2-counts
+diff /tmp/r2-counts/db_scolaris.counts <(ssh <ADMIN>@<SERVER_IP> cat /tmp/scolaris.counts) && echo "same rows"
+rm -rf /tmp/r2-restore /tmp/r2-restore.env /tmp/r2-counts
+```
+The restore check takes the newest dump of each database, so use counts taken after that backup.
+
+## 10. Performance run [you on the Mac, one command on the server]
+
+```
+cd platform/tests/load && uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r requirements.txt
+umask 077; nano admin.json        # {"phone": "...", "password": "...", "totp_secret": "..."} of the super admin from step 7
+.venv/bin/python seed.py --auth https://auth-api.staging.regisse.com --api https://scolaris-api.staging.regisse.com --admin-file admin.json \
+  --create-school-cmd "ssh <ADMIN>@<SERVER_IP> docker exec scolaris-web python -m app.cli create-school" --out accounts.json
+```
+Wait 15 minutes (sign-in limits), then start the sampler **on the server** and leave it running:
+`/srv/regisse/platform/infra/scripts/perf-sample.sh /tmp/server.csv 5`
+
+```
+.venv/bin/python load.py --auth https://auth-api.staging.regisse.com --api https://scolaris-api.staging.regisse.com --accounts accounts.json \
+  --users 10,25,50,100 --seconds 300 --out requests.csv
+```
+Stop the sampler (Ctrl-C), then: `scp <ADMIN>@<SERVER_IP>:/tmp/server.csv . && .venv/bin/python report.py requests.csv server.csv`.
+Then delete `admin.json` and `accounts.json`. These times are measured from where your Mac is: ask someone in Côte d'Ivoire to try the
+site too.
+
+## 11. Stop paying
+
+A powered-off server is still billed. Hetzner Console > the server > Delete, then remove the three DNS records. Backups stay in R2.

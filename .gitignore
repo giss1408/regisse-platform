@@ -20,3 +20,4 @@ infra/servers.d/*.caddy
 # load test: test logins and results
 tests/load/accounts*.json
 tests/load/*.csv
+tests/load/admin*.json
