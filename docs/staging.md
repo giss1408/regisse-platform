@@ -8,7 +8,7 @@ Never paste a password, token or private key into a chat. Replace `<SERVER_IP>`,
 ## 1. Before the server [you]
 
 1. An SSH key on your Mac: `ls ~/.ssh/id_ed25519.pub || ssh-keygen -t ed25519`.
-2. The encryption key for backups, kept on your Mac only: `brew install age rclone && age-keygen -o ~/regisse-backup-key.txt && chmod 600 ~/regisse-backup-key.txt`.
+2. The encryption key for backups, kept on your Mac only: `brew install age rclone && age-keygen -o ~/regisse-hetzner-backup-key.txt && chmod 600 ~/regisse-hetzner-backup-key.txt`.
    Note the line `public key: age1...`. Keep a copy of the file somewhere safe: without it the backups cannot be read.
 3. Cloudflare > R2: create the bucket `regisse-staging-backups`, then an API token with **Object Read & Write limited to that bucket**.
    Note the Access Key ID, the Secret Access Key and your account's S3 endpoint.
@@ -119,7 +119,7 @@ On the Mac, with the local platform running and an `rclone` remote `r2` set up a
 mkdir -p /tmp/r2-restore && rclone copy r2:regisse-staging-backups /tmp/r2-restore
 cd platform/infra
 { grep -v '^BACKUP_DIR=' .env; echo BACKUP_DIR=/tmp/r2-restore; } > /tmp/r2-restore.env && chmod 600 /tmp/r2-restore.env
-INFRA_ENV=/tmp/r2-restore.env AGE_IDENTITY=$HOME/regisse-backup-key.txt scripts/restore-test.sh --counts /tmp/r2-counts
+INFRA_ENV=/tmp/r2-restore.env AGE_IDENTITY=$HOME/regisse-hetzner-backup-key.txt scripts/restore-test.sh --counts /tmp/r2-counts
 diff /tmp/r2-counts/db_scolaris.counts <(ssh <ADMIN>@<SERVER_IP> cat /tmp/scolaris.counts) && echo "same rows"
 rm -rf /tmp/r2-restore /tmp/r2-restore.env /tmp/r2-counts
 ```
