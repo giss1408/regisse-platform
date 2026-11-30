@@ -19,12 +19,18 @@ for db in $dbs; do
   docker compose exec -T -e PGPASSWORD="$POSTGRES_PASSWORD" postgres pg_dump -U postgres -Fc "$db" > "$out"
   [ -s "$out" ] || { echo "empty dump for $db"; rm -f "$out"; exit 1; }
   if [ -n "${AGE_RECIPIENT:-}" ]; then
-    age -r "$AGE_RECIPIENT" -o "$out.age" "$out" && rm -f "$out" && out="$out.age"
+    # a plain dump must never outlive a failed encryption: it would be copied off the server as if it were safe
+    age -r "$AGE_RECIPIENT" -o "$out.age" "$out" || { echo "encryption failed for $db: nothing is uploaded" >&2; rm -f "$out" "$out.age"; exit 1; }
+    rm -f "$out"; out="$out.age"
   fi
   echo "backup $db -> $out ($(wc -c < "$out") bytes)"
   find "$dir" -type f -mtime +"$keep" -delete
 done
 if [ -n "${RCLONE_REMOTE:-}" ]; then
+  if [ -n "${AGE_RECIPIENT:-}" ]; then
+    stray=$(find "$BACKUP_DIR" -type f ! -name '*.age' ! -name '.gitkeep')
+    [ -z "$stray" ] || { printf 'unencrypted files in %s: nothing is uploaded (delete or encrypt them):\n%s\n' "$BACKUP_DIR" "$stray" >&2; exit 1; }
+  fi
   rclone copy "$BACKUP_DIR" "$RCLONE_REMOTE" --immutable --no-traverse
   echo "pushed to $RCLONE_REMOTE"
 else

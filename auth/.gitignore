@@ -1,2 +1,4 @@
 .env.platform
+# written by infra/scripts/deploy.sh on a server
+compose.deployed.yaml
 .env

@@ -77,7 +77,8 @@ Limits: Postgres 1024, Redis 768, Caddy 256, auth 576, Scolaris 576 = 3200 MB, w
   `main`, and push them to `ghcr.io/giss1408/...` tagged with the commit.
 - Compose files take the image name from a variable and keep today's local name as the default.
 - The server holds clones of `platform` and `scolaris` side by side, for compose files and scripts only. `deploy.sh` checks out the
-  commit it deploys and starts with `--no-build`.
+  Scolaris commit it deploys; for `auth` it takes only that commit's compose file, so the platform scripts stay current. It starts with
+  `--no-build`.
 - The owner makes the three packages public, so the server holds no GitHub token. Before that, check that no image contains an env
   file or key (`.dockerignore`, and a look inside the image).
 - `platform/infra/scripts/deploy.sh <product> <commit>` on the server: back up the product database, pull, start, wait until healthy,

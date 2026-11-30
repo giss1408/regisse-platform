@@ -3,7 +3,10 @@
 #   deploy.sh <auth|scolaris> <commit>              pull, back up the databases, check out, start, wait until healthy
 #   deploy.sh <auth|scolaris> <commit> --rollback   the same without database migrations (an older image cannot migrate a newer database)
 #   deploy.sh <auth|scolaris> --previous            back to the version that ran before this one
-# State (what runs, what ran before, the variables in force) is kept in /srv/regisse/state. Test overrides: ROOT_DIR, STATE_DIR, BACKUP_CMD.
+# State (what runs, what ran before, the variables in force) is kept in /srv/regisse/state. The variables are also written to <product dir>/.env,
+# so a manual `docker compose` there uses the deployed images. For auth only that commit's compose file is taken (auth/compose.deployed.yaml):
+# the platform checkout, with its scripts and proxy files, stays where it is. DEPLOY_WAIT: seconds to wait for health (180).
+# Test overrides: ROOT_DIR, STATE_DIR, BACKUP_CMD.
 set -euo pipefail
 
 # Everything is inside main(): the checkout below may rewrite this very file while it runs.
@@ -23,6 +26,11 @@ main() {
   fi
   [ -n "$want" ] || { echo "which commit? usage: $0 $product <commit>" >&2; return 2; }
 
+  local marker="# written by deploy.sh"
+  if [ -e "$dir/.env" ] && [ "$(head -n 1 "$dir/.env")" != "$marker" ]; then
+    echo "$dir/.env was not written by deploy.sh: move it away first; nothing was changed" >&2; return 1
+  fi
+
   local sha
   sha="$(git -C "$repo" rev-parse --verify --quiet "$want^{commit}" || { git -C "$repo" fetch --quiet origin >/dev/null 2>&1; git -C "$repo" rev-parse --verify --quiet "$want^{commit}"; })" \
     || { echo "$want is not a commit of $repo" >&2; return 1; }
@@ -39,11 +47,19 @@ main() {
   start() { # commit migrate
     local vars=() p
     for p in "${names[@]}"; do vars+=("${p%%=*}=$registry/${p#*=}:$1"); done
-    git -C "$repo" checkout --quiet --detach "$1" && (cd "$dir" && env "${vars[@]}" RUN_MIGRATIONS="$2" docker compose -f compose.platform.yaml up -d --no-build --wait)
+    local file=compose.platform.yaml
+    if [ "$product" = auth ]; then
+      file=compose.deployed.yaml
+      git -C "$repo" show "$1:auth/compose.platform.yaml" > "$dir/$file" || return 1
+    else
+      git -C "$repo" checkout --quiet --detach "$1" || return 1
+    fi
+    (cd "$dir" && env "${vars[@]}" RUN_MIGRATIONS="$2" docker compose -f "$file" up -d --no-build --wait --wait-timeout "${DEPLOY_WAIT:-180}")
   }
   record() { # commit migrate
     local p
-    { for p in "${names[@]}"; do echo "${p%%=*}=$registry/${p#*=}:$1"; done; echo "RUN_MIGRATIONS=$2"; } > "$state/$product.env"
+    { echo "$marker"; for p in "${names[@]}"; do echo "${p%%=*}=$registry/${p#*=}:$1"; done; echo "RUN_MIGRATIONS=$2"; } > "$state/$product.env"
+    cp "$state/$product.env" "$dir/.env"
     echo "$1" > "$state/$product.current"
   }
 
@@ -55,9 +71,9 @@ main() {
     return 0
   fi
 
-  echo "$product ${sha:0:12} did not become healthy. Its log: docker compose -f $dir/compose.platform.yaml logs --tail=100" >&2
+  echo "$product ${sha:0:12} did not become healthy. Its log: cd $dir && docker compose -f $([ "$product" = auth ] && echo compose.deployed.yaml || echo compose.platform.yaml) logs --tail=100" >&2
   if [ -z "$current" ]; then
-    git -C "$repo" checkout --quiet --detach "$before"
+    [ "$product" = auth ] || git -C "$repo" checkout --quiet --detach "$before"
     echo "this was the first deploy: there is nothing to return to" >&2
     return 1
   fi

@@ -8,7 +8,7 @@ pass=0; failn=0; ok(){ echo "  PASS  $1"; pass=$((pass+1)); }; bad(){ echo "  FA
 g(){ git -C "$1" -c user.email=t@t -c user.name=t "${@:2}"; }
 for repo in platform scolaris; do
   mkdir -p "$T/srv/$repo/auth"; g "$T/srv/$repo" init -q
-  for n in 1 2 3; do echo "$n" > "$T/srv/$repo/version"; echo c > "$T/srv/$repo/compose.platform.yaml"; echo c > "$T/srv/$repo/auth/compose.platform.yaml"
+  for n in 1 2 3; do echo "$n" > "$T/srv/$repo/version"; echo c > "$T/srv/$repo/compose.platform.yaml"; echo "auth-compose-v$n" > "$T/srv/$repo/auth/compose.platform.yaml"; printf '.env\ncompose.deployed.yaml\n' > "$T/srv/$repo/.gitignore"
     g "$T/srv/$repo" add -A; g "$T/srv/$repo" commit -qm "v$n"; eval "${repo}_$n=\$(git -C $T/srv/$repo rev-parse HEAD)"; done
 done
 mkdir -p "$T/bin" "$T/state"
@@ -16,13 +16,14 @@ cat > "$T/bin/docker" <<'F'
 #!/usr/bin/env bash
 if [ "$1" = pull ]; then echo "pull $2" >> "$LOG"; [ -n "${FAIL_PULL:-}" ] && [[ "$2" == *"$FAIL_PULL"* ]] && exit 1; exit 0; fi
 if [ "$1" = compose ]; then
-  img="${AUTH_IMAGE:-}${SCOLARIS_IMAGE:-}"; echo "up dir=${PWD##*/srv/} head=$(git rev-parse HEAD) image=$img site=${SCOLARIS_SITE_IMAGE:-} migrate=${RUN_MIGRATIONS:-unset} args=${*:2}" >> "$LOG"
+  file=""; prev=""; for a in "$@"; do [ "$prev" = -f ] && file="$a"; prev="$a"; done
+  img="${AUTH_IMAGE:-}${SCOLARIS_IMAGE:-}"; echo "file=$file content=$(cat "$file" 2>/dev/null)" >> "$LOG.files"; echo "up dir=${PWD##*/srv/} head=$(git rev-parse HEAD) image=$img site=${SCOLARIS_SITE_IMAGE:-} migrate=${RUN_MIGRATIONS:-unset} args=${*:2}" >> "$LOG"
   [ -n "${FAIL_UP:-}" ] && [[ "$img" == *"$FAIL_UP"* ]] && exit 1; exit 0; fi
 exit 0
 F
 printf '#!/usr/bin/env bash\necho backup >> "$LOG"; [ -z "${FAIL_BACKUP:-}" ]\n' > "$T/bin/backup"; chmod +x "$T/bin/"*
 export ROOT_DIR="$T/srv" STATE_DIR="$T/state" BACKUP_CMD="$T/bin/backup" LOG="$T/log" PATH="$T/bin:$PATH"
-run(){ : > "$LOG"; OUT=$(env "${ENVS[@]:-_=}" bash "$D" "$@" 2>&1); RC=$?; }
+run(){ : > "$LOG"; : > "$LOG.files"; OUT=$(env "${ENVS[@]:-_=}" bash "$D" "$@" 2>&1); RC=$?; }
 state(){ cat "$T/state/$1" 2>/dev/null; }; head_of(){ git -C "$T/srv/$1" rev-parse HEAD; }
 R=ghcr.io/giss1408
 
@@ -59,7 +60,18 @@ grep -q "migrate=0" "$LOG" && grep -qx "RUN_MIGRATIONS=0" "$T/state/scolaris.env
 ENVS=(FAIL_UP="$platform_1"); run auth "$platform_1"
 [ $RC != 0 ] && [ "$(grep -c ^up "$LOG")" = 1 ] && grep -qi "nothing to return to" <<<"$OUT" && [ -z "$(state auth.current)" ] && ok "a failed first deploy says there is nothing to return to" || bad "first failure: $OUT"
 ENVS=(); run auth "$platform_2"
-grep -q "^pull $R/auth-backend:$platform_2$" "$LOG" && grep -q "^up dir=platform/auth head=$platform_2 image=$R/auth-backend:$platform_2 " "$LOG" && ok "auth deploys from the platform repository" || bad "auth: $(cat "$LOG")"
+grep -q "^pull $R/auth-backend:$platform_2$" "$LOG" && grep -q "^up dir=platform/auth head=$platform_3 image=$R/auth-backend:$platform_2 " "$LOG" && ok "auth deploys without moving the platform checkout (scripts and proxy files stay)" || bad "auth: $(cat "$LOG")"
+grep -qx "file=compose.deployed.yaml content=auth-compose-v2" "$LOG.files" && [ "$(head_of platform)" = "$platform_3" ] && [ -z "$(git -C "$T/srv/platform" status --porcelain)" ] && ok "...using that commit's compose file, leaving the checkout clean" || bad "compose file: $(cat "$LOG.files"); $(git -C "$T/srv/platform" status --porcelain)"
+grep -qx "AUTH_IMAGE=$R/auth-backend:$platform_2" "$T/srv/platform/auth/.env" && ok "a manual compose run in auth uses the deployed image" || bad "auth/.env: $(cat "$T/srv/platform/auth/.env" 2>/dev/null)"
+ENVS=(); run auth "$platform_1" --rollback
+grep -qx "file=compose.deployed.yaml content=auth-compose-v1" "$LOG.files" && grep -qx "RUN_MIGRATIONS=0" "$T/srv/platform/auth/.env" && [ "$(head_of platform)" = "$platform_3" ] && ok "rolling auth back leaves the platform scripts current" || bad "auth rollback: $(cat "$LOG.files")"
+ENVS=(); run scolaris "$scolaris_2"
+grep -q -- "--wait-timeout 180" "$LOG" && ok "waiting for health is limited to 180 s" || bad "no limit: $(grep ^up "$LOG")"
+grep -qx "SCOLARIS_IMAGE=$R/scolaris-backend:$scolaris_2" "$T/srv/scolaris/.env" && grep -qx "SCOLARIS_SITE_IMAGE=$R/scolaris-site:$scolaris_2" "$T/srv/scolaris/.env" && ok "a manual compose run in scolaris uses the deployed images" || bad "scolaris/.env: $(cat "$T/srv/scolaris/.env" 2>/dev/null)"
+ENVS=(DEPLOY_WAIT=45); run scolaris "$scolaris_2"; grep -q -- "--wait-timeout 45" "$LOG" && ok "...and the limit can be changed" || bad "limit: $(grep ^up "$LOG")"
+echo "MINE=1" > "$T/srv/scolaris/.env"; ENVS=(); run scolaris "$scolaris_3"
+[ $RC != 0 ] && ! grep -qE "^(backup|up)" "$LOG" && [ "$(cat "$T/srv/scolaris/.env")" = "MINE=1" ] && ok "a .env someone else wrote is never overwritten" || bad "foreign .env: rc=$RC $(cat "$T/srv/scolaris/.env")"
+rm "$T/srv/scolaris/.env"
 ENVS=(); run flariane "$platform_2"; [ $RC != 0 ] && [ ! -s "$LOG" ] && ok "an unknown product is refused" || bad "unknown product accepted"
 ENVS=(); run scolaris; [ $RC != 0 ] && [ ! -s "$LOG" ] && ok "without a commit it refuses" || bad "no commit accepted"
 echo; echo "result: $pass passed, $failn failed"; [ "$failn" -eq 0 ]

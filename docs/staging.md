@@ -25,14 +25,24 @@ Proof: `dig +short scolaris.staging.regisse.com` prints `<SERVER_IP>`.
 
 ## 3. First setup [server]
 
-The merge to `main` must be done and CI green (images published) before this.
+The merge to `main` must be done and CI green (images published) before this. Both GitHub repositories must be public: the server
+clones them and holds no GitHub token.
+
+First run, as root (creates your user; root login stays open):
 
 ```
 scp platform/infra/scripts/server-setup.sh root@<SERVER_IP>:/root/
-ssh root@<SERVER_IP> "ADMIN_USER=<ADMIN> ADMIN_SSH_KEY='$(cat ~/.ssh/id_ed25519.pub)' bash /root/server-setup.sh"
+ssh root@<SERVER_IP> "ADMIN_USER=<ADMIN> ADMIN_SSH_KEY='$(cut -d' ' -f1,2 ~/.ssh/id_ed25519.pub)' bash /root/server-setup.sh"
 ```
-Proof, in a **second terminal before closing anything**: `ssh <ADMIN>@<SERVER_IP> 'docker ps && swapon --show'` works, and
-`ssh root@<SERVER_IP>` is refused.
+Proof: `ssh <ADMIN>@<SERVER_IP> 'sudo -n true && docker ps && swapon --show'` works. **If it does not, stop here**: fix it as root.
+
+Second run, logged in as your user (closes root and password logins):
+
+```
+scp platform/infra/scripts/server-setup.sh <ADMIN>@<SERVER_IP>:/tmp/
+ssh <ADMIN>@<SERVER_IP> "sudo HARDEN_SSH=1 ADMIN_USER=<ADMIN> bash /tmp/server-setup.sh"
+```
+Proof: a new `ssh <ADMIN>@<SERVER_IP>` works and `ssh root@<SERVER_IP>` is refused.
 
 ```
 cd /srv/regisse
@@ -83,7 +93,10 @@ docker exec -it auth-web python -m app.cli create-admin --phone <your number> --
 ```
 The last command asks for a password (12+ characters) and prints the authenticator secret: put it in your authenticator app now.
 
-A later version: `git -C <repo> fetch`, then `deploy.sh` with the new commit. Back one version: `scripts/deploy.sh scolaris --previous`.
+A later version: `git -C /srv/regisse/platform pull --ff-only` (platform scripts and `auth`) or `git -C /srv/regisse/scolaris fetch`, then
+`deploy.sh` with the new commit. Back one version: `scripts/deploy.sh scolaris --previous`.
+To restart a service by hand, in its folder: `docker compose -f compose.platform.yaml up -d` (Scolaris) or
+`docker compose -f compose.deployed.yaml up -d` (in `platform/auth`). The deployed images come from the `.env` that `deploy.sh` wrote there.
 The database is not rolled back. If a release removed or renamed columns, restore the backup taken just before it.
 
 ## 8. Checks [you, on your Mac]
