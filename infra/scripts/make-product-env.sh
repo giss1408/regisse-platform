@@ -3,7 +3,8 @@
 #   infra/secrets/<name>.env          database, redis, public host (written by new-product.sh)
 #   infra/secrets/<name>.hooks.env    the number-change hook key (written by wire-hooks.sh), optional
 #   infra/secrets/<name>.generated.env  secrets this script generated (`KEY=@random` in the defaults file), created once and kept
-#   --defaults <file>                 the product's own settings; ${VAR} is expanded from the files above and from
+#   --defaults <file>                 the product's own settings; `KEY=@random` (64 hex) or `KEY=@random-b64` (base64 of 32 bytes) makes a
+#                                     secret once; `KEY=@keep` keeps what another script wrote into <dest>; ${VAR} is expanded from the files above and from
 #                                     URL_SCHEME, PORT_SUFFIX (from infra/.env) and SERVICE_KEY (the product's key in auth/.env.platform)
 # usage: make-product-env.sh <name> <dest> --defaults <file>        (re-running keeps every generated secret; the output is mode 600)
 set -euo pipefail
@@ -19,7 +20,7 @@ while [ $# -gt 0 ]; do case "$1" in --defaults) defaults="${2:-}"; shift 2 ;; *)
 umask 077
 touch "$SECRETS/$name.generated.env"; chmod 600 "$SECRETS/$name.generated.env"
 python3 - "$name" "$dest" "$defaults" "$SECRETS" "$INFRA_ENV" "$AUTH_ENV" <<'PY'
-import json, os, secrets, string, sys
+import base64, json, os, secrets, string, sys
 name, dest, defaults, secdir, infra_env, auth_env = sys.argv[1:7]
 
 def read(path):
@@ -44,6 +45,8 @@ try:
 except ValueError:
     ctx["SERVICE_KEY"] = ""
 
+existing = read(dest)                        # values other scripts wrote into the destination (see @keep)
+
 lines = [(k, v) for k, v in base.items()] + [(k, v) for k, v in hooks.items()]
 newly = {}
 for raw in open(defaults).read().splitlines():
@@ -51,9 +54,13 @@ for raw in open(defaults).read().splitlines():
         continue
     k, v = raw.split("=", 1)
     v = v.split("  #")[0].rstrip()
+    if v == "@keep":
+        if k in existing:
+            lines.append((k, existing[k]))
+        continue
     if v.startswith("@random"):
         if k not in gen:
-            gen[k] = newly[k] = secrets.token_hex(32)
+            gen[k] = newly[k] = base64.b64encode(secrets.token_bytes(32)).decode() if v == "@random-b64" else secrets.token_hex(32)
         v = gen[k]
     else:
         v = string.Template(v).safe_substitute(ctx)

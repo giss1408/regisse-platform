@@ -39,5 +39,32 @@ echo "$OUT" | grep -qF -e "$S1" -e "svc-key-for-x" && bad "a secret was printed"
 echo "$OUT" | grep -q "EMPTY OR UNRESOLVED" && bad "unexpected unresolved: $OUT" || ok "everything resolved: the summary says so"
 printf 'X_MISSING=${NOPE}\n' >> "$T/defaults"
 M | grep -q "EMPTY OR UNRESOLVED: X_MISSING" && ok "an unresolved variable is reported, never silently empty" || bad "unresolved"
+# ---- @random-b64: for services that require base64 of 32 bytes
+printf 'X_B64=@random-b64\nX_KEEP=@keep\n' > "$T/defaults"; rm -f "$T/out.env"; O=$(M)
+B1=$(get "$T/out.env" X_B64)
+[ "$(printf '%s' "$B1" | base64 -d 2>/dev/null | wc -c | tr -d ' ')" = "32" ] && ok "@random-b64 is base64 of 32 bytes" || bad "b64: ${#B1} characters"
+M >/dev/null; [ "$(get "$T/out.env" X_B64)" = "$B1" ] && ok "...and a second run keeps it" || bad "b64 kept"
+# ---- @keep: a value another script wrote into the destination survives
+rm -f "$T/out.env"; O=$(M)
+! grep -q '^X_KEEP=' "$T/out.env" && ok "@keep with no earlier value writes no line" || bad "keep new: $(get "$T/out.env" X_KEEP)"
+echo "$O" | grep -q "EMPTY OR UNRESOLVED" && bad "markers reported as unresolved: $O" || ok "neither marker is reported as empty"
+echo 'X_KEEP={"a":"b $x"}' >> "$T/out.env"; M >/dev/null
+[ "$(get "$T/out.env" X_KEEP)" = '{"a":"b $x"}' ] && ok "@keep preserves the earlier value exactly" || bad "keep: $(get "$T/out.env" X_KEEP)"
+
+# ---- the real auth settings: generated, given a service key, generated again, and accepted by auth itself
+mkdir -p "$T/asec"
+printf 'DATABASE_URL=postgresql://role_auth:%s@postgres:5432/db_auth\nREDIS_URL=redis://auth:rpw@redis:6379/1\nPUBLIC_HOST=auth-api.staging.regisse.com\n' pwpwpwpw > "$T/asec/auth.env"
+printf 'DOMAIN=staging.regisse.com\nSITE_SCHEME=\nHTTP_PORT=80\n' > "$T/ainfra.env"
+A(){ SECRETS_DIR="$T/asec" INFRA_ENV="$T/ainfra.env" AUTH_ENV="$T/auth.platform.env" bash "$ROOT/infra/scripts/make-product-env.sh" auth "$T/auth.platform.env" --defaults "$ROOT/auth/platform.env.defaults"; }
+A >/dev/null 2>&1
+AUTH_ENV="$T/auth.platform.env" bash "$ROOT/infra/scripts/add-service-key.sh" scolaris >/dev/null 2>&1
+K1=$(get "$T/auth.platform.env" AUTH_SERVICE_KEYS_JSON); A >/dev/null 2>&1; K2=$(get "$T/auth.platform.env" AUTH_SERVICE_KEYS_JSON)
+[ -n "$K1" ] && [ "$K1" = "$K2" ] && ok "regenerating auth's settings keeps its service keys" || bad "service keys lost"
+[ "$(get "$T/auth.platform.env" AUTH_ISSUER)" = "https://auth-api.staging.regisse.com" ] && ok "auth's issuer is the public https name" || bad "issuer: $(get "$T/auth.platform.env" AUTH_ISSUER)"
+chmod 644 "$T/auth.platform.env" 2>/dev/null; chmod 755 "$T"
+OUT=$(docker run --rm -v "$T/auth.platform.env:/tmp/auth.env:ro" auth-backend:local python -c "from app.config import Settings; Settings(_env_file='/tmp/auth.env'); print('accepted')" 2>&1)
+echo "$OUT" | grep -q accepted && ok "auth starts with the generated staging settings" || bad "auth refuses: $(echo "$OUT" | grep -i unsafe | head -2)"
+
+printf "X_A=1\n" > "$T/defaults"
 rm "$T/secrets/x.env"; MSG=$(bash "$ROOT/infra/scripts/make-product-env.sh" x "$T/o2" --defaults "$T/defaults" 2>&1 || true); echo "$MSG" | grep -q "run infra/scripts/new-product.sh x first" && ok "without new-product.sh's file it says what to do first" || bad "missing base"
 echo; echo "result: $pass passed, $failn failed"; [ "$failn" -eq 0 ]
