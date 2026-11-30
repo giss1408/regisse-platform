@@ -2,7 +2,7 @@
 # Dump every product database (custom format), optionally age-encrypt, optionally push to R2 via rclone.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-set -a; source .env; set +a
+set -a; source "${INFRA_ENV:-.env}"; set +a   # INFRA_ENV: another settings file (tests)
 # Production-like host (SITE_SCHEME empty = real TLS, see .env.example): a plain local dump is not a backup. Encryption and an off-host
 # copy are mandatory there, and the job fails loudly (so the heartbeat stops and the alert fires) instead of "succeeding" with a local file.
 if [ -z "${SITE_SCHEME:-}" ] && [ "${BACKUP_ALLOW_LOCAL_ONLY:-0}" != "1" ]; then

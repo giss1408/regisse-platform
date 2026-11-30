@@ -19,7 +19,7 @@ put(){ # path mode content
 export DEBIAN_FRONTEND=noninteractive
 run apt-get update -qq
 # distribution packages only: unattended upgrades then keep Docker patched too
-run apt-get install -y -qq --no-install-recommends ca-certificates curl git make python3 openssl sudo openssh-server docker.io docker-compose-v2 fail2ban unattended-upgrades age rclone
+run apt-get install -y -qq --no-install-recommends ca-certificates curl git make python3 openssl sudo openssh-server docker.io docker-compose-v2 fail2ban unattended-upgrades age rclone cron
 
 id "$USER_NAME" >/dev/null 2>&1 && [ "$DRY" != 1 ] || run useradd --create-home --shell /bin/bash "$USER_NAME"
 run usermod -aG sudo,docker "$USER_NAME"
@@ -52,6 +52,7 @@ service systemctl restart docker
 put /etc/apt/apt.conf.d/20auto-upgrades 644 'APT::Periodic::Update-Package-Lists "1";
 APT::Periodic::Unattended-Upgrade "1";'
 service systemctl enable --now fail2ban
+service systemctl enable --now cron
 
 run install -d -m 750 -o "$USER_NAME" -g "$USER_NAME" /srv/regisse /srv/regisse/platform /srv/regisse/scolaris /srv/regisse/state
 run touch /var/log/regisse-backup.log
