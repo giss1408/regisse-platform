@@ -35,19 +35,20 @@ services:
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run make init}
-    # TLS is required for every network connection (conf/pg_hba.conf). The private key is copied to a root-owned-by-postgres 0600 file first:
-    # Postgres refuses a key that the mount shows as owned by someone else. Run scripts/make-pg-tls.sh once (make init does).
+    # TLS is required for every network connection (conf/pg_hba.conf). Certificate and key are copied to files owned by postgres first: on a
+    # Linux server /tls belongs to the admin user with mode 700, so postgres may neither enter it nor use a key owned by someone else.
+    # Run scripts/make-pg-tls.sh once (make init does).
     entrypoint:
       - sh
       - -c
-      - install -m 0600 -o postgres -g postgres /tls/server.key /tmp/server.key && exec docker-entrypoint.sh "$$@"
+      - install -m 0600 -o postgres -g postgres /tls/server.key /tmp/server.key && install -m 0644 -o postgres -g postgres /tls/server.crt /tmp/server.crt && exec docker-entrypoint.sh "$$@"
       - --
     command:
       - postgres
       - -c
       - ssl=on
       - -c
-      - ssl_cert_file=/tls/server.crt
+      - ssl_cert_file=/tmp/server.crt
       - -c
       - ssl_key_file=/tmp/server.key
       - -c
