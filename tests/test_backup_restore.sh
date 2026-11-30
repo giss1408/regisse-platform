@@ -3,7 +3,9 @@
 # throwaway age keys; `age` and `rclone` are stand-ins that run in a container / always fail, so nothing is installed or sent anywhere.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; cd "$ROOT/infra" || exit 1
-T=$(mktemp -d); T=$(cd "$T" && pwd -P); DB=db_zzbackuptest
+T=$(mktemp -d) || exit 1; [ -n "$T" ] && [ -d "$T" ] || exit 1; T=$(cd "${T:?}" && pwd -P) || exit 1
+case "$T" in */tmp*|*/T/*) ;; *) echo "  FAIL  unexpected temporary folder: $T"; exit 1 ;; esac
+DB=db_zzbackuptest; mkdir -p "$T/tmp"
 pass=0; failn=0; ok(){ echo "  PASS  $1"; pass=$((pass+1)); }; bad(){ echo "  FAIL  $1"; failn=$((failn+1)); }
 set -a; source .env; set +a
 PSQL(){ docker compose exec -T -e PGPASSWORD="$POSTGRES_PASSWORD" postgres psql -U postgres -v ON_ERROR_STOP=1 "$@"; }
@@ -11,7 +13,7 @@ trap 'PSQL -qc "DROP DATABASE IF EXISTS $DB" >/dev/null 2>&1; rm -rf "$T"' EXIT
 
 mkdir -p "$T/bin"
 printf 'FROM alpine:3.20\nRUN apk add --no-cache age\n' | docker build -q -t backuptest-age - >/dev/null || exit 1
-for tool in age age-keygen; do printf '#!/bin/sh\nexec docker run --rm -i -v "%s:%s" -w "$PWD" backuptest-age %s "$@"\n' "$T" "$T" "$tool" > "$T/bin/$tool"; done
+for tool in age age-keygen; do printf '#!/bin/sh\necho "$@" >> "%s/age.log"\nexec docker run --rm -i -v "%s:%s" -w "$PWD" backuptest-age %s "$@"\n' "$T" "$T" "$T" "$tool" > "$T/bin/$tool"; done
 printf '#!/bin/sh\necho "rclone: cannot reach the remote" >&2; exit 1\n' > "$T/bin/rclone"; chmod +x "$T/bin/"*; export PATH="$T/bin:$PATH"
 age-keygen > "$T/key.txt" 2>/dev/null; PUB=$(sed -n 's/^# public key: //p' "$T/key.txt")
 [ -n "$PUB" ] || { echo "  FAIL  no throwaway key"; exit 1; }
@@ -31,9 +33,11 @@ files=$(ls "$T/backups/$DB" 2>/dev/null)
 find "$T/backups" -mindepth 1 -maxdepth 1 -type d ! -name "$DB" -exec rm -rf {} +
 
 mkdir -p "$T/counts"
-OUT=$(INFRA_ENV="$T/env" AGE_IDENTITY="$T/key.txt" bash scripts/restore-test.sh --counts "$T/counts" 2>&1); rc=$?
+: > "$T/age.log"; OUT=$(TMPDIR="$T/tmp" INFRA_ENV="$T/env" AGE_IDENTITY="$T/key.txt" bash scripts/restore-test.sh --counts "$T/counts" 2>&1); rc=$?
 [ $rc = 0 ] && cmp -s "$T/counts/$DB.counts" <(printf '%s\n' "$C") && ok "the restore has exactly the same rows" || bad "restore rc=$rc: $(tail -3 <<<"$OUT"); $(cat "$T/counts/$DB.counts" 2>/dev/null | tr '\n' ';')"
-[ -z "$(find "$T/backups" -type f ! -name '*.age')" ] && ok "no decrypted copy is left behind" || bad "plain files: $(find "$T/backups" -type f ! -name '*.age')"
+[ -z "$(find "$T/backups" "$T/tmp" -type f ! -name '*.age')" ] && ok "no decrypted copy is left behind" || bad "plain files: $(find "$T/backups" "$T/tmp" -type f ! -name '*.age')"
+plain=$(grep -- '^-d ' "$T/age.log" | sed -n 's/.* -o \([^ ]*\) .*/\1/p')
+[ -n "$plain" ] && ! grep -q "^$T/backups/" <<<"$plain" && ok "the decrypted copy is never written into the folder that is uploaded" || bad "decrypted into: ${plain:-nothing seen}"
 [ -z "$(PSQL -Atc "select datname from pg_database where datname like 'restore_test_%'")" ] && ok "the scratch database is removed" || bad "scratch database left"
 OUT=$(INFRA_ENV="$T/env" bash scripts/restore-test.sh 2>&1); [ $? != 0 ] && ok "without the private key the restore check fails" || bad "restore without key passed"
 

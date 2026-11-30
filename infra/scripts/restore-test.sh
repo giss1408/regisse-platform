@@ -17,7 +17,9 @@ for dir in "$BACKUP_DIR"/db_*/; do
   f=$(ls -1t "$dir"* 2>/dev/null | head -1)
   [ -n "$f" ] || { echo "no dump for $db"; fail=1; continue; }
   case "$f" in *.age) echo "$f is encrypted: decrypt with your age identity first (AGE_IDENTITY)"; [ -n "${AGE_IDENTITY:-}" ] || { fail=1; continue; }
-     [ -z "$plain" ] || rm -f "$plain"; plain="${f%.age}"; age -d -i "$AGE_IDENTITY" -o "$plain" "$f"; f="$plain";; esac
+     [ -z "$plain" ] || rm -f "$plain"
+     # decrypted into a private temporary file: never inside the backup folder, which backup.sh copies off the server
+     plain="$(mktemp "${TMPDIR:-/tmp}/restore-test.XXXXXX")"; age -d -i "$AGE_IDENTITY" -o "$plain" "$f"; f="$plain";; esac
   scratch="restore_test_${db}"
   PG psql -U postgres -qc "DROP DATABASE IF EXISTS $scratch" -c "CREATE DATABASE $scratch" >/dev/null
   if PG pg_restore -U postgres -d "$scratch" --no-owner --exit-on-error < "$f"; then
