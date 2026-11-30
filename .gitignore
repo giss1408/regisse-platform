@@ -17,3 +17,6 @@ build/
 dist/
 infra/servers.d/*.caddy
 !infra/servers.d/.gitkeep
+# load test: test logins and results
+tests/load/accounts*.json
+tests/load/*.csv
