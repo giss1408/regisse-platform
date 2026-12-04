@@ -638,3 +638,10 @@ eventAfrik branch `platform/status-video-music` (from `platform/cards-engine`), 
 **Owner to do:** listen to the three loops (I cannot judge them by ear); decide whether to license real tracks later (replace a file in `web/public/music/`, same name).
 **Not built:** licensed or uploaded music, per-template CSS art in the video (candle, olive branch), a separate render worker (do it if video demand grows), seating chart, carpooling, photo album, registry, USSD, EUR/USD. Payment aggregator still open.
 
+## Step 45: the supermarket shopper app in the browser (2026-12-04)
+
+supermarket-app: the Flutter app builds for the web with a SQLite database in the browser, tabs share one sign-in and one sync, and what a browser cannot do (screen brightness, location settings) is said on screen. One local address, `http://supermarket.localhost:8080`, serves the app, the shopper API, uploaded images and sign-in (`supermarket-app/deploy/web.caddy`; staff routes are not on it). `deploy/api.caddy` also makes the phone app's address serve images: before, uploaded images were not served at all on the platform.
+**Check:** `tests/test_web_hosts.sh supermarket`, `tests/e2e_supermarket_web.sh` (also with `REUSE=1 NO_SHARED_WORKER=1`).
+**Not verified:** real phones, Safari, public hosting (the web app needs HTTPS there).
+**Open:** `tests/smoke_supermarket_platform.sh` has 1 failing check ('api flow'): it still signs in by e-mail, which is switched off since sign-in moved to the auth service. Nothing is deployed to a server; production needs a `supermarket.<domain>` name, that name in `ALLOWED_HOSTS`, and the image route on the API address.
+
