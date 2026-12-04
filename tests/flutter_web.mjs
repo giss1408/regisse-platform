@@ -87,8 +87,8 @@ export async function waitText(page, text, timeout = 20000) {
 }
 
 // The element whose words include `label`: exact words first ("WhatsApp" is not "Retirer l'accord WhatsApp"), then a button before a plain
-// text, then the smallest. `last` picks the lowest on screen instead (a sheet's button).
-async function find(page, label, { timeout = 15000, input = false, last = false } = {}) {
+// text, then the smallest. `last` picks the lowest on screen instead (a sheet's button), `first` the highest (the first row of a list).
+async function find(page, label, { timeout = 15000, input = false, last = false, first = false } = {}) {
   const end = Date.now() + timeout;
   const height = page.viewport().height;
   while (Date.now() < end) {
@@ -96,7 +96,7 @@ async function find(page, label, { timeout = 15000, input = false, last = false 
     const visible = hits.filter((n) => n.y > 0 && n.y < height);
     if (visible.length) {
       const exact = (n) => n.text.trim() === label;
-      visible.sort((a, b) => exact(b) - exact(a) || (last ? b.y - a.y : (b.role === "button") - (a.role === "button") || a.area - b.area));
+      visible.sort((a, b) => exact(b) - exact(a) || (first ? a.y - b.y : last ? b.y - a.y : (b.role === "button") - (a.role === "button") || a.area - b.area));
       return visible[0];
     }
     // Not on screen yet (a list builds only what is visible): after a moment, scroll the middle of the page.

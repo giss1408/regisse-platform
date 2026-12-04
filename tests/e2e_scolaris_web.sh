@@ -19,6 +19,16 @@ export TEACHER_PHONE="07$(printf '%08d' $((RANDOM*RANDOM % 100000000)))"
 printf 'export DIRECTOR_PHONE=%s\nexport PARENT_PHONE=%s\nexport TEACHER_PHONE=%s\n' "$DIRECTOR_PHONE" "$PARENT_PHONE" "$TEACHER_PHONE" > "$WORK/phones.env"
 run_py(){ docker run --rm --network infra_net --add-host "auth-api.${DOMAIN}:${CADDY_IP}" --add-host "scolaris-api.${DOMAIN}:${CADDY_IP}" -e DOMAIN -e DIRECTOR_PHONE -e PARENT_PHONE -e TEACHER_PHONE -e E2E_ADMIN_PHONE -e E2E_ADMIN_PASSWORD -e E2E_ADMIN_TOTP_SECRET \
   -v "$ROOT/tests/e2e_scolaris.py:/run.py:ro" -v "$STATE:/state" python:3.12-slim sh -c "pip install -q --no-cache-dir httpx pyotp 2>&1 | grep -v -e notice -e WARNING; python /run.py $1"; }
+# JOURNEY=onboarding: only a team account is prepared; the school is created and activated by the browser itself.
+if [ "${JOURNEY:-web}" = onboarding ]; then
+  run_py 1 >"$WORK/seed.log" 2>&1 || { tail -20 "$WORK/seed.log"; exit 1; }
+  read -r TEAM_PHONE TEAM_SECRET TEAM_STEP < "$STATE/admin"
+  export TEAM_PHONE TEAM_SECRET TEAM_STEP
+  cp "$ROOT/tests/flutter_web.mjs" "$ROOT/tests/e2e_scolaris_onboarding.mjs" "$WORK/"
+  (cd "$WORK" && PASSWORD="Ecole-Pass-2026x" SHOTS="$WORK/shots" HTTP_PORT="${HTTP_PORT:-8080}" node e2e_scolaris_onboarding.mjs)
+  exit
+fi
+
 if [ "${REUSE:-0}" != 1 ]; then
 echo "== the school, its director and a parent (the API scenario of e2e_scolaris.py)"
 run_py 1 >"$WORK/seed.log" 2>&1 || { tail -20 "$WORK/seed.log"; exit 1; }

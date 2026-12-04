@@ -83,8 +83,10 @@ The load tool needs a new temporary administrator each time; switch it off after
 
 **Must be solved before real schools join**
 
-- No web screen was found in the Scolaris app for sending activation codes; on staging the test script does it through the programming
-  interface.
+- "Nouvelle école" and "Codes à envoyer" are built (branch `platform/team-onboarding`) but not deployed. Deploying needs the new web
+  rules too: pull `scolaris` on the server, run `deploy.sh scolaris`, then `scolaris/deploy/install-web.sh`.
+- A new team member cannot replace their temporary password in the app.
+- The activation queue returns the 200 oldest waiting requests: with more than that, new ones would not show.
 - The Android release build is signed with debug keys (`scolaris/app/android/app/build.gradle`): set up real signing before
   publishing.
 - Sign-in settings are for staging (`auth/platform.env.defaults`); production needs `AUTH_ENV=prod` and no test numbers.

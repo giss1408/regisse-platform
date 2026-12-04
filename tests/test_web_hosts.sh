@@ -35,8 +35,11 @@ site(){ case "$(get "$1")" in "site "*) ok ;; *) bad "$1 -> '$(get "$1")' (wante
 # --- both products: pages, the sign-in allow list, everything else of auth hidden
 site /; site /main.dart.js
 for r in login refresh logout register activate step-up password/change password/reset-request; do is "/auth/v1/$r" "api auth-api.localhost /v1/$r"; done
-for r in /auth /auth/ /auth/v1/me /auth/v1/me/delete /auth/v1/admin/relay-queue /auth/v1/service/staff /auth/v1/service/erase /auth/v1/introspect \
-         /auth/.well-known/jwks.json /auth/v1/login/../admin/relay-queue /auth//v1/admin/relay-queue /auth/v1/%61dmin/relay-queue; do blocked "$r"; done
+for r in /auth /auth/ /auth/v1/me /auth/v1/me/delete /auth/v1/admin/users/search /auth/v1/admin/staff /auth/v1/admin/memberships \
+         /auth/v1/service/staff /auth/v1/service/erase /auth/v1/introspect /auth/.well-known/jwks.json; do blocked "$r"; done
+if [ "$p" != scolaris ]; then
+  for r in /auth/v1/admin/relay-queue /auth/v1/login/../admin/relay-queue /auth//v1/admin/relay-queue /auth/v1/%61dmin/relay-queue; do blocked "$r"; done
+fi
 
 if [ "$p" = scolaris ]; then
   is /api/v1/me "api scolaris-api.localhost /v1/me"
@@ -44,6 +47,19 @@ if [ "$p" = scolaris ]; then
   is /api/v1/platform/schools "api scolaris-api.localhost /v1/platform/schools"
   for r in /api /api/ /api/webhooks/whatsapp /api/docs /api/openapi.json /api/metrics /api/healthz /api/internal/x /api//internal/x /api/v1/../metrics /api/v1/../webhooks/whatsapp; do blocked "$r"; done
   site /internal/x; site /metrics
+  # the team's "Codes à envoyer" screen: the activation queue, send and reject. These three only, each with its own method.
+  post(){ curl -s --path-as-is --max-time 10 -X POST -H "Host: $p.localhost" "$B$1"; }
+  postcode(){ curl -s -o /dev/null --path-as-is --max-time 10 -X POST -w '%{http_code}' -H "Host: $p.localhost" "$B$1"; }
+  noroute(){ local c; c=$(postcode "$1"); [ "$c" = 404 ] && ok || bad "POST $1 -> $c '$(post "$1")' (wanted 404)"; }
+  is "/auth/v1/admin/relay-queue?status=pending" "api auth-api.localhost /v1/admin/relay-queue?status=pending"
+  for r in send reject; do
+    got=$(post "/auth/v1/admin/relay/42/$r"); [ "$got" = "api auth-api.localhost /v1/admin/relay/42/$r" ] && ok || bad "POST relay $r -> '$got'"
+    blocked "/auth/v1/admin/relay/42/$r"
+  done
+  noroute /auth/v1/admin/relay-queue
+  for r in /auth/v1/admin/relay/42/approve /auth/v1/admin/relay/x/send /auth/v1/admin/relay/42/send/more /auth/v1/admin/relay/42/../../users/1/disable \
+           /auth/v1/admin/users/1/disable /auth/v1/admin/staff; do noroute "$r"; done
+  blocked /auth/v1/admin/relay-queue/more
   big_route=/api/v1/school/logo
 else
   is /api/v1/offers "api supermarket.localhost /api/v1/offers"
