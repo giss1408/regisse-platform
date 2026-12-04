@@ -1,4 +1,6 @@
 fastapi==0.165.0
+# fastapi 0.165.0 pulls this in unpinned; 1.46.0 changed get_logger() and every request failed. Raise both together, after the tests.
+opentelemetry-api==1.45.3
 uvicorn[standard]==0.54.0
 pydantic==2.14.4
 pydantic-settings==2.7.0
