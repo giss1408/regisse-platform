@@ -84,6 +84,14 @@ await step("guest", async () => {
   check("its picture is served by the web address itself", images.some((i) => i.status === 200 && i.url.startsWith(B + "/media/")), JSON.stringify(images));
   check("the page is cross-origin isolated", await page.evaluate(() => crossOriginIsolated));
   await shot(page, SHOTS, "01-offers");
+  const home = await screenText(page);
+  check("the home counts the days left and offers the shortcuts", /Se termine dans \d+ jours/.test(home) && home.includes("Mes listes"), home);
+  check("the offer shows its discount and price per kg", home.includes("-25") && /3\s750\sF\sCFA \/ kg/.test(home), home);
+  await tap(page, "Semaine prochaine");
+  check("next week's flyer is there", await waitText(page, `Semaine suivante ${PRODUCT_MARK}`), await screenText(page));
+  await shot(page, SHOTS, "01b-next-week");
+  await tap(page, "Cette semaine");
+  await waitText(page, `Prospectus Web ${PRODUCT_MARK}`);
   await fill(page, "Rechercher une offre", "zzzz");
   check("a search with no match says so", await waitText(page, "Aucune offre ne correspond"));
   await tap(page, "Effacer la recherche"); // a filled field no longer carries its hint

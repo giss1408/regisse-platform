@@ -97,11 +97,15 @@ category = must(category).json()
 with open("/logo.png", "rb") as f:
     image = must(smk.post("/api/v1/staff/uploads/image", headers=staff, files={"file": ("logo.png", f, "image/png")})).json()
 name = f"Pâte à tartiner {mark}"
-product = must(smk.post("/api/v1/staff/products", headers=staff, json={"name": name, "category": category["id"], "unit": "400 g", "image_name": image["name"]})).json()
+product = must(smk.post("/api/v1/staff/products", headers=staff, json={"name": name, "category": category["id"], "unit": "400 g", "size_quantity": "400", "size_unit": "g", "image_name": image["name"]})).json()
 today = date.today()
 flyer = must(smk.post("/api/v1/staff/flyers", headers=staff, json={"title": f"Prospectus Web {mark}", "valid_from": str(today - timedelta(days=1)), "valid_to": str(today + timedelta(days=7)),
                                                                    "offers": [{"product": product["id"], "price": "1500", "old_price": "2000"}]})).json()
 must(smk.post(f"/api/v1/staff/flyers/{flyer['id']}/publish", headers=staff))
+# next week's flyer, published in advance
+later = must(smk.post("/api/v1/staff/flyers", headers=staff, json={"title": f"Semaine suivante {mark}", "valid_from": str(today + timedelta(days=8)), "valid_to": str(today + timedelta(days=14)),
+                                                                  "offers": [{"product": product["id"], "price": "1400", "old_price": "2000"}]})).json()
+must(smk.post(f"/api/v1/staff/flyers/{later['id']}/publish", headers=staff))
 must(smk.post("/api/v1/staff/payment-methods", headers=staff, json={"provider": "wave", "phone_number": "07 01 02 03 04"}))
 
 customer = "05%08d" % random.randint(10000000, 99999999)
