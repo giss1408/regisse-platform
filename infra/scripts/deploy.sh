@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Puts one commit's images in service on this server, and goes back if the new version does not become healthy.
-#   deploy.sh <auth|scolaris> <commit>              pull, back up the databases, check out, start, wait until healthy
-#   deploy.sh <auth|scolaris> <commit> --rollback   the same without database migrations (an older image cannot migrate a newer database)
-#   deploy.sh <auth|scolaris> --previous            back to the version that ran before this one
+#   deploy.sh <auth|scolaris|eventafrik> <commit>   pull, back up the databases, check out, start, wait until healthy
+#   deploy.sh <product> <commit> --rollback         the same without database migrations (an older image cannot migrate a newer database)
+#   deploy.sh <product> --previous                  back to the version that ran before this one
 # State (what runs, what ran before, the variables in force) is kept in /srv/regisse/state. The variables are also written to <product dir>/.env,
 # so a manual `docker compose` there uses the deployed images. For auth only that commit's compose file is taken (auth/compose.deployed.yaml):
 # the platform checkout, with its scripts and proxy files, stays where it is. DEPLOY_WAIT: seconds to wait for health (180).
@@ -18,7 +18,8 @@ main() {
   case "$product" in
     auth) repo="$root/platform"; dir="$repo/auth"; names=(AUTH_IMAGE=auth-backend) ;;
     scolaris) repo="$root/scolaris"; dir="$repo"; names=(SCOLARIS_IMAGE=scolaris-backend SCOLARIS_SITE_IMAGE=scolaris-site) ;;
-    *) echo "usage: $0 <auth|scolaris> <commit> [--rollback] | <auth|scolaris> --previous" >&2; return 2 ;;
+    eventafrik) repo="$root/eventAfrik"; dir="$repo"; names=(EVENTAFRIK_IMAGE=eventafrik-backend EVENTAFRIK_SITE_IMAGE=eventafrik-site) ;;
+    *) echo "usage: $0 <auth|scolaris|eventafrik> <commit> [--rollback] | <auth|scolaris|eventafrik> --previous" >&2; return 2 ;;
   esac
   if [ "$want" = "--previous" ]; then
     want="$(cat "$state/$product.previous" 2>/dev/null || true)"; migrate=0
@@ -29,6 +30,16 @@ main() {
   local marker="# written by deploy.sh"
   if [ -e "$dir/.env" ] && [ "$(head -n 1 "$dir/.env")" != "$marker" ]; then
     echo "$dir/.env was not written by deploy.sh: move it away first; nothing was changed" >&2; return 1
+  fi
+
+  # settings that are not secrets and that the product's compose file takes from the shell: without them a server would keep the local addresses
+  local settings=()
+  if [ "$product" = eventafrik ]; then
+    local domain scheme
+    domain="$(sed -n 's/^DOMAIN=//p' "$root/platform/infra/.env" 2>/dev/null | tail -1)"
+    scheme="$(sed -n 's/^SITE_SCHEME=//p' "$root/platform/infra/.env" 2>/dev/null | tail -1)"; scheme="${scheme:-https://}"
+    [ -n "$domain" ] || { echo "DOMAIN is not set in platform/infra/.env: the site would not know its address; nothing was changed" >&2; return 1; }
+    settings=("SITE_URL=${scheme}eventafrik.$domain" "SITE_ORIGINS=eventafrik.$domain" "WEB_HTTPS=$([ "$scheme" = https:// ] && echo 1 || echo 0)" SANDBOX_UI=0)
   fi
 
   local sha
@@ -54,11 +65,11 @@ main() {
     else
       git -C "$repo" checkout --quiet --detach "$1" || return 1
     fi
-    (cd "$dir" && env "${vars[@]}" RUN_MIGRATIONS="$2" docker compose -f "$file" up -d --no-build --wait --wait-timeout "${DEPLOY_WAIT:-180}")
+    (cd "$dir" && env "${vars[@]}" ${settings[@]+"${settings[@]}"} RUN_MIGRATIONS="$2" docker compose -f "$file" up -d --no-build --wait --wait-timeout "${DEPLOY_WAIT:-180}")
   }
   record() { # commit migrate
     local p
-    { echo "$marker"; for p in "${names[@]}"; do echo "${p%%=*}=$registry/${p#*=}:$1"; done; echo "RUN_MIGRATIONS=$2"; } > "$state/$product.env"
+    { echo "$marker"; for p in "${names[@]}"; do echo "${p%%=*}=$registry/${p#*=}:$1"; done; for p in ${settings[@]+"${settings[@]}"}; do echo "$p"; done; echo "RUN_MIGRATIONS=$2"; } > "$state/$product.env"
     cp "$state/$product.env" "$dir/.env"
     echo "$1" > "$state/$product.current"
   }

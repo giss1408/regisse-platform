@@ -17,7 +17,7 @@ cat > "$T/bin/docker" <<'F'
 if [ "$1" = pull ]; then echo "pull $2" >> "$LOG"; [ -n "${FAIL_PULL:-}" ] && [[ "$2" == *"$FAIL_PULL"* ]] && exit 1; exit 0; fi
 if [ "$1" = compose ]; then
   file=""; prev=""; for a in "$@"; do [ "$prev" = -f ] && file="$a"; prev="$a"; done
-  img="${AUTH_IMAGE:-}${SCOLARIS_IMAGE:-}"; echo "file=$file content=$(cat "$file" 2>/dev/null)" >> "$LOG.files"; echo "up dir=${PWD##*/srv/} head=$(git rev-parse HEAD) image=$img site=${SCOLARIS_SITE_IMAGE:-} migrate=${RUN_MIGRATIONS:-unset} args=${*:2}" >> "$LOG"
+  img="${AUTH_IMAGE:-}${SCOLARIS_IMAGE:-}${EVENTAFRIK_IMAGE:-}"; echo "file=$file content=$(cat "$file" 2>/dev/null)" >> "$LOG.files"; echo "up dir=${PWD##*/srv/} head=$(git rev-parse HEAD) image=$img site=${SCOLARIS_SITE_IMAGE:-} migrate=${RUN_MIGRATIONS:-unset} site_url=${SITE_URL:-unset} args=${*:2}" >> "$LOG"
   [ -n "${FAIL_UP:-}" ] && [[ "$img" == *"$FAIL_UP"* ]] && exit 1; exit 0; fi
 exit 0
 F
@@ -74,4 +74,19 @@ echo "MINE=1" > "$T/srv/scolaris/.env"; ENVS=(); run scolaris "$scolaris_3"
 rm "$T/srv/scolaris/.env"
 ENVS=(); run flariane "$platform_2"; [ $RC != 0 ] && [ ! -s "$LOG" ] && ok "an unknown product is refused" || bad "unknown product accepted"
 ENVS=(); run scolaris; [ $RC != 0 ] && [ ! -s "$LOG" ] && ok "without a commit it refuses" || bad "no commit accepted"
+
+# eventafrik: its own repository folder, and the site's public address comes from the platform's domain (never a localhost default)
+mkdir -p "$T/srv/eventAfrik" "$T/srv/platform/infra"; g "$T/srv/eventAfrik" init -q
+echo c > "$T/srv/eventAfrik/compose.platform.yaml"; echo .env > "$T/srv/eventAfrik/.gitignore"; g "$T/srv/eventAfrik" add -A; g "$T/srv/eventAfrik" commit -qm v1
+eva=$(git -C "$T/srv/eventAfrik" rev-parse HEAD)
+printf 'DOMAIN=staging.example.com\nSITE_SCHEME=\n' > "$T/srv/platform/infra/.env"
+ENVS=(); run eventafrik "$eva"
+[ $RC = 0 ] && grep -q "^pull $R/eventafrik-backend:$eva$" "$LOG" && grep -q "^pull $R/eventafrik-site:$eva$" "$LOG" && ok "eventafrik deploys its two images" || bad "eventafrik: $OUT"
+f="$T/srv/eventAfrik/.env"
+for line in "EVENTAFRIK_IMAGE=$R/eventafrik-backend:$eva" "EVENTAFRIK_SITE_IMAGE=$R/eventafrik-site:$eva" "SITE_URL=https://eventafrik.staging.example.com" "SITE_ORIGINS=eventafrik.staging.example.com" "WEB_HTTPS=1" "SANDBOX_UI=0"; do
+  grep -qx "$line" "$f" 2>/dev/null && ok "eventafrik settings: ${line%%=*}" || bad "eventafrik settings lack $line"; done
+grep -q "site_url=https://eventafrik.staging.example.com" "$LOG" && ok "...and they are in force when it starts" || bad "start: $(grep ^up "$LOG")"
+rm "$f" "$T/srv/platform/infra/.env"; ENVS=(); run eventafrik "$eva"
+[ $RC != 0 ] && ! grep -qE "^(backup|up)" "$LOG" && ok "eventafrik without a platform domain changes nothing" || bad "no domain: rc=$RC $(cat "$LOG")"
+
 echo; echo "result: $pass passed, $failn failed"; [ "$failn" -eq 0 ]

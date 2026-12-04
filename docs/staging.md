@@ -99,6 +99,31 @@ To restart a service by hand, in its folder: `docker compose -f compose.platform
 `docker compose -f compose.deployed.yaml up -d` (in `platform/auth`). The deployed images come from the `.env` that `deploy.sh` wrote there.
 The database is not rolled back. If a release removed or renamed columns, restore the backup taken just before it.
 
+## 7b. Adding eventAfrik
+
+Memory: its limits (web 512 MB, site 1 GB for the Status video) push the sum of all limits past the server's 4 GB. Measured use on the Mac
+is far lower (about 190 MB and 150 MB), but watch `docker stats` while videos are made.
+
+1. **[you]** Cloudflare DNS, proxy off: `eventafrik.staging` and `eventafrik-api.staging` to `<SERVER_IP>`.
+2. **[you]** After CI is green on `main` of eventAfrik: make the packages `eventafrik-backend` and `eventafrik-site` public.
+3. **[server]**
+```
+cd /srv/regisse && git -C platform pull --ff-only && git clone https://github.com/giss1408/eventAfrik.git eventAfrik
+cd platform/infra
+scripts/new-product.sh eventafrik --max-body 1MB
+scripts/add-service-key.sh eventafrik
+(cd ../auth && docker compose -f compose.deployed.yaml up -d --wait)      # auth reads the new key: a few seconds without sign-in
+scripts/make-product-env.sh eventafrik ../../eventAfrik/.env.platform --defaults ../../eventAfrik/platform.env.defaults
+scripts/deploy.sh eventafrik "$(git -C /srv/regisse/eventAfrik rev-parse origin/main)"
+../../eventAfrik/deploy/install-web.sh
+```
+Proof: `make-product-env.sh` prints no `EMPTY OR UNRESOLVED`; `https://eventafrik.staging.regisse.com/healthz` answers 200.
+
+4. **[you]** Give your super admin the role `platform_admin` of product `eventafrik` (auth admin API, `POST /v1/admin/memberships`), then
+   open `/equipe` on the site to set the prices and the numbers that receive payments.
+
+`git -C platform pull` moves the platform scripts and proxy files to the latest `main`; auth itself changes only with `deploy.sh auth`.
+
 ## 8. Checks [you, on your Mac]
 
 ```

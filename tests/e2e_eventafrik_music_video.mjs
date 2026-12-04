@@ -87,6 +87,7 @@ const og = probe("/tmp/e2e-og.png", "stream=codec_name,width,height");
 const pix = (x, y) => execSync(`ffmpeg -loglevel error -i /tmp/e2e-og.png -vf "crop=1:1:${x}:${y},format=rgb24" -f rawvideo -frames:v 1 - | xxd -p`, { encoding: "utf8" }).trim();
 const inside = pix(880, 230), outside = pix(100, 100);
 ok("link preview: a 1200x630 picture with the photo in it (red inside the circle, the card's blue outside)", /png,1200,630/.test(og) && inside.startsWith("c2") && outside === "141b4d", og + " inside=" + inside + " outside=" + outside);
+fs.writeFileSync("/tmp/e2e-og2.png", await curl(`/e/${seed.funeral_slug}/opengraph-image`)); // the funeral has no photo
 ok("link preview: an event without a photo keeps the plain layout", /png,1200,630/.test(probe("/tmp/e2e-og2.png", "stream=codec_name,width,height")));
 // a file that passes the header check but cannot be decoded must never break the preview
 const bad = "/tmp/e2e-bad.webp"; fs.writeFileSync(bad, Buffer.concat([Buffer.from("RIFF"), Buffer.from([0x40, 0x04, 0, 0]), Buffer.from("WEBPVP8 "), Buffer.alloc(1100, 7)]));
