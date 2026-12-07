@@ -17,7 +17,7 @@ cat > "$T/bin/docker" <<'F'
 if [ "$1" = pull ]; then echo "pull $2" >> "$LOG"; [ -n "${FAIL_PULL:-}" ] && [[ "$2" == *"$FAIL_PULL"* ]] && exit 1; exit 0; fi
 if [ "$1" = compose ]; then
   file=""; prev=""; for a in "$@"; do [ "$prev" = -f ] && file="$a"; prev="$a"; done
-  img="${AUTH_IMAGE:-}${SCOLARIS_IMAGE:-}${EVENTAFRIK_IMAGE:-}${SUPERMARKET_IMAGE:-}"; echo "file=$file content=$(cat "$file" 2>/dev/null)" >> "$LOG.files"; echo "up dir=${PWD##*/srv/} head=$(git rev-parse HEAD) image=$img site=${SCOLARIS_SITE_IMAGE:-}${SUPERMARKET_SITE_IMAGE:-} migrate=${RUN_MIGRATIONS:-unset} site_url=${SITE_URL:-unset} args=${*:2}" >> "$LOG"
+  img="${AUTH_IMAGE:-}${SCOLARIS_IMAGE:-}${EVENTAFRIK_IMAGE:-}${SUPERMARKET_IMAGE:-}${FIDELIA_IMAGE:-}"; echo "file=$file content=$(cat "$file" 2>/dev/null)" >> "$LOG.files"; echo "up dir=${PWD##*/srv/} head=$(git rev-parse HEAD) image=$img site=${SCOLARIS_SITE_IMAGE:-}${SUPERMARKET_SITE_IMAGE:-} migrate=${RUN_MIGRATIONS:-unset} site_url=${SITE_URL:-unset} args=${*:2}" >> "$LOG"
   [ -n "${FAIL_UP:-}" ] && [[ "$img" == *"$FAIL_UP"* ]] && exit 1; exit 0; fi
 exit 0
 F
@@ -85,6 +85,15 @@ grep -q "^up dir=supermarket-app head=$sm_1 image=$R/supermarket-backend:$sm_1 s
 grep -qx "SUPERMARKET_IMAGE=$R/supermarket-backend:$sm_1" "$T/srv/supermarket-app/.env" && grep -qx "SUPERMARKET_SITE_IMAGE=$R/supermarket-site:$sm_1" "$T/srv/supermarket-app/.env" && ok "a manual compose run in supermarket-app uses the deployed images" || bad "supermarket-app/.env: $(cat "$T/srv/supermarket-app/.env" 2>/dev/null)"
 ENVS=(); run supermarket "$sm_2"; ENVS=(); run supermarket --previous
 [ $RC = 0 ] && grep -q "head=$sm_1 .*migrate=0" "$LOG" && [ "$(state supermarket.current)" = "$sm_1" ] && ok "supermarket --previous goes back without migrating" || bad "supermarket previous: $OUT / $(grep ^up "$LOG")"
+
+# fidelia: the repository is fidelia/fidelia-BE, the compose file is in its backend-api folder; one image (web and worker)
+mkdir -p "$T/srv/fidelia/fidelia-BE/backend-api"; g "$T/srv/fidelia/fidelia-BE" init -q
+echo c > "$T/srv/fidelia/fidelia-BE/backend-api/compose.platform.yaml"; echo .env > "$T/srv/fidelia/fidelia-BE/.gitignore"
+g "$T/srv/fidelia/fidelia-BE" add -A; g "$T/srv/fidelia/fidelia-BE" commit -qm v1; fid=$(git -C "$T/srv/fidelia/fidelia-BE" rev-parse HEAD)
+ENVS=(); run fidelia "$fid"
+[ $RC = 0 ] && grep -q "^pull $R/fidelia-backend:$fid$" "$LOG" && [ "$(grep -c ^pull "$LOG")" = 1 ] && ok "fidelia deploys its one image" || bad "fidelia: $OUT"
+grep -q "^up dir=fidelia/fidelia-BE/backend-api head=$fid image=$R/fidelia-backend:$fid .*migrate=1 .*up -d --no-build --wait" "$LOG" && ok "...from backend-api, at that commit, migrating" || bad "fidelia up: $(grep ^up "$LOG")"
+grep -qx "FIDELIA_IMAGE=$R/fidelia-backend:$fid" "$T/srv/fidelia/fidelia-BE/backend-api/.env" && ok "a manual compose run in backend-api uses the deployed image" || bad "fidelia .env: $(cat "$T/srv/fidelia/fidelia-BE/backend-api/.env" 2>/dev/null)"
 
 # eventafrik: its own repository folder, and the site's public address comes from the platform's domain (never a localhost default)
 mkdir -p "$T/srv/eventAfrik" "$T/srv/platform/infra"; g "$T/srv/eventAfrik" init -q

@@ -9,7 +9,7 @@ pass=0; failn=0; ok(){ echo "  PASS  $1"; pass=$((pass+1)); }; bad(){ echo "  FA
 # resolved compose config with an empty settings file: prints "service image RUN_MIGRATIONS"
 conf(){ # compose-file [VAR=value ...]
   local f="$1"; shift; mkdir -p "$T/c"; cp "$f" "$T/c/compose.yaml"; : > "$T/c/.env.platform"
-  env -u AUTH_IMAGE -u SCOLARIS_IMAGE -u SCOLARIS_SITE_IMAGE -u EVENTAFRIK_IMAGE -u EVENTAFRIK_SITE_IMAGE -u SUPERMARKET_IMAGE -u SUPERMARKET_SITE_IMAGE -u RUN_MIGRATIONS "$@" docker compose -f "$T/c/compose.yaml" config --format json 2>/dev/null \
+  env -u AUTH_IMAGE -u SCOLARIS_IMAGE -u SCOLARIS_SITE_IMAGE -u EVENTAFRIK_IMAGE -u EVENTAFRIK_SITE_IMAGE -u SUPERMARKET_IMAGE -u SUPERMARKET_SITE_IMAGE -u FIDELIA_IMAGE -u RUN_MIGRATIONS "$@" docker compose -f "$T/c/compose.yaml" config --format json 2>/dev/null \
     | python3 -c 'import json,sys; [print(n, s.get("image"), (s.get("environment") or {}).get("RUN_MIGRATIONS","-")) for n,s in sorted(json.load(sys.stdin)["services"].items())]'
 }
 A="$ROOT/auth/compose.platform.yaml"; S="$REPOS/scolaris/compose.platform.yaml"
@@ -33,6 +33,10 @@ smrun(){ : > "$T/log"; env -u RUN_MIGRATIONS "$@" LOG="$T/log" PATH="$T/smstub:$
 [ "$(smrun)" = "python manage.py migrate;gunicorn;" ] && ok "supermarket: by default it migrates, then starts" || bad "supermarket default: $(smrun)"
 [ "$(smrun MIGRATE_EXIT=1)" = "python manage.py migrate;" ] && ok "supermarket: a failed migration does not start the server" || bad "supermarket failed migration: $(smrun MIGRATE_EXIT=1)"
 
+F="$REPOS/fidelia/fidelia-BE/backend-api/compose.platform.yaml"
+[ "$(conf "$F")" = "$(printf 'web fidelia-backend:local 1\nworker fidelia-backend:local -')" ] && ok "fidelia: the local image and migrations by default" || bad "fidelia defaults: $(conf "$F" | tr '\n' ';')"
+[ "$(conf "$F" FIDELIA_IMAGE=r/b:1 RUN_MIGRATIONS=0)" = "$(printf 'web r/b:1 0\nworker r/b:1 -')" ] && ok "fidelia: web and worker follow FIDELIA_IMAGE, migrations can be skipped" || bad "fidelia set: $(conf "$F" FIDELIA_IMAGE=r/b:1 RUN_MIGRATIONS=0 | tr '\n' ';')"
+
 # what the public address renders to on the server (nothing local may remain)
 web=$(printf 'DOMAIN=staging.example.com\nSITE_SCHEME=\n' > "$T/infra.env"; INFRA_ENV="$T/infra.env" bash "$REPOS/eventAfrik/deploy/install-web.sh" --print 2>&1)
 grep -q "^https\?://eventafrik.staging.example.com {\|^eventafrik.staging.example.com {" <<<"$web" && grep -q "Host eventafrik.staging.example.com" <<<"$web" && ! grep -v "^#" <<<"$web" | grep -q localhost && ok "eventafrik: the web address takes the platform's domain" || bad "eventafrik web address: $web"
@@ -51,4 +55,8 @@ for image in auth-backend:local scolaris-backend:local eventafrik-backend:local;
   [ "$(run "$cmd" ALEMBIC_EXIT=1)" = "alembic " ] && ok "$image: a failed migration does not start the server" || bad "$image failed migration: $(run "$cmd" ALEMBIC_EXIT=1)"
   grep -q -- "--proxy-headers" <<<"$cmd" && grep -q -- "--workers 2" <<<"$cmd" && ok "$image: the server's options are unchanged" || bad "$image options: $cmd"
 done
+fcmd=$(mkdir -p "$T/c"; cp "$F" "$T/c/compose.yaml"; : > "$T/c/.env.platform"; docker compose -f "$T/c/compose.yaml" config --format json 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin)["services"]["web"]["command"][2].replace("$$","$"))')
+[ "$(run "$fcmd" RUN_MIGRATIONS=0)" = "uvicorn " ] && ok "fidelia: RUN_MIGRATIONS=0 starts the server without migrating" || bad "fidelia 0: $(run "$fcmd" RUN_MIGRATIONS=0)"
+[ "$(run "$fcmd")" = "alembic uvicorn " ] && ok "fidelia: by default it migrates, then starts" || bad "fidelia default: $(run "$fcmd")"
+[ "$(run "$fcmd" ALEMBIC_EXIT=1)" = "alembic " ] && ok "fidelia: a failed migration does not start the server" || bad "fidelia failed migration: $(run "$fcmd" ALEMBIC_EXIT=1)"
 echo; echo "result: $pass passed, $failn failed"; [ "$failn" -eq 0 ]

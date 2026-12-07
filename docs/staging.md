@@ -147,6 +147,31 @@ scripts/deploy.sh supermarket "$(git -C /srv/regisse/supermarket-app rev-parse o
 Proof: `make-product-env.sh` prints no `EMPTY OR UNRESOLVED`; `https://supermarket-api.staging.regisse.com/readyz` and
 `https://supermarket.staging.regisse.com/` answer 200.
 
+## 7d. Adding Fidelia (API and worker; the admin web app follows separately)
+
+Test data only: `platform.env.defaults` sets `FIDELIA_ENV=test` and `MOBILE_MONEY_PROVIDER=fake` (simulated payments). Production is a separate,
+owner-approved cutover (data move from Render/Neon, real payments, Cloudflare origin secret, apps rebuilt). Memory: web and worker 768 MB
+each as limits; measured about 120 MB each. Uploaded media (videos up to 150 MB, converted by the worker with ffmpeg) live in the compose
+volume `fidelia_media`, not in the database backups.
+
+1. **[you]** Cloudflare DNS, proxy off: `fidelia-api.staging` to `<SERVER_IP>`.
+2. **[you]** After CI is green on `main` of djassa-BE (job `platform-image`): make the package `fidelia-backend` public.
+3. **[server]** The folder must be `fidelia/fidelia-BE` (deploy.sh looks there, and the compose file finds the kit at `../../../platform/kit`).
+   `wire-hooks.sh` without `--restart`: that option would recreate auth from the platform checkout's compose file instead of the deployed one.
+```
+cd /srv/regisse && git -C platform pull --ff-only && mkdir -p fidelia && git clone https://github.com/giss1408/djassa-BE.git fidelia/fidelia-BE
+cd platform/infra
+scripts/new-product.sh fidelia --max-body 160MB
+scripts/add-service-key.sh fidelia
+scripts/wire-hooks.sh --products fidelia                                     # number-change hook key, both sides (flariane is not on staging)
+(cd ../auth && docker compose -f compose.deployed.yaml up -d --wait)      # auth reads the key and the hook: a few seconds without sign-in
+scripts/make-product-env.sh fidelia ../../fidelia/fidelia-BE/backend-api/.env.platform --defaults ../../fidelia/fidelia-BE/backend-api/platform.env.defaults
+scripts/deploy.sh fidelia "$(git -C /srv/regisse/fidelia/fidelia-BE rev-parse origin/main)"
+scripts/wire-hooks.sh --products fidelia --check                             # wrong key 403, right key ok
+```
+Proof: `make-product-env.sh` prints no `EMPTY OR UNRESOLVED`; `https://fidelia-api.staging.regisse.com/healthz` answers 200 and
+`/api/internal/phone-changed` answers 404 there; `--check` reports the fidelia hook OK.
+
 ## 8. Checks [you, on your Mac]
 
 ```
