@@ -58,7 +58,7 @@ jobs:
       - name: Compose files are valid
         run: |
           touch infra/monitoring/.env
-          MONITOR_DB_PASSWORD=x MONITOR_REDIS_PASSWORD=x GRAFANA_ADMIN_PASSWORD=x docker compose -f infra/monitoring/compose.yaml config -q
+          MONITOR_DB_PASSWORD=x MONITOR_REDIS_PASSWORD=x GRAFANA_ADMIN_PASSWORD=x DOCKER_GID=999 docker compose -f infra/monitoring/compose.yaml config -q
           POSTGRES_PASSWORD=x REDIS_ADMIN_PASSWORD=x docker compose -f infra/compose.yaml config -q
       - name: Product network isolation (stand-in containers)
         run: infra/tests/isolation.sh

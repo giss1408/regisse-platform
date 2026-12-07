@@ -18,6 +18,8 @@ g = s["grafana"]["environment"]
 print("grafana", g["GF_USERS_ALLOW_SIGN_UP"] == "false" and g["GF_AUTH_ANONYMOUS_ENABLED"] == "false" and "?" in g["GF_SECURITY_ADMIN_PASSWORD"], "")
 d = yaml.safe_load(open(sys.argv[2]))["datasources"]
 hosts = {x["url"].split("//")[1].split(":")[0] for x in d}
+a = s["alloy"]
+print("alloy", a.get("user") == "473:473" and bool(a.get("group_add")), a.get("user"))
 print("datasources", hosts <= set(s), hosts - set(s))
 P
 n=0
@@ -27,10 +29,11 @@ while read -r key res detail; do
     ports) msg="only Grafana publishes a port, on 127.0.0.1";; services) msg="all stores, alerting and Grafana are defined";;
     init) msg="every service runs init as PID 1";; pinned) msg="every image is pinned to a digest";; limits) msg="every service has a memory limit";;
     grafana) msg="Grafana: no sign-up, no anonymous access, password required";; datasources) msg="Grafana's data sources are services of this stack";;
+    alloy) msg="the agent runs as its own user, with only the docker group added";;
   esac
   [ "$res" = True ] && ok "$msg" || bad "$msg: $detail"
 done < <("$PY3" -c "$PY" "$M/compose.yaml" "$M/grafana/provisioning/datasources/datasources.yaml")
-[ "$n" -eq 7 ] || bad "the compose checks did not all run ($n of 7)"
+[ "$n" -eq 8 ] || bad "the compose checks did not all run ($n of 8)"
 grep -q 'victoriametrics:8428/api/v1/write' "$M/config.alloy" && grep -q 'loki:3100/loki/api/v1/push' "$M/config.alloy" && ! grep -q 'GRAFANA_' "$M/config.alloy" \
   && ok "the agent writes to this server only" || bad "config.alloy still points elsewhere"
 python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["uid"] and d["panels"]' "$M/grafana/dashboards/platform-overview.json" && ok "the overview dashboard parses" || bad "dashboard JSON"

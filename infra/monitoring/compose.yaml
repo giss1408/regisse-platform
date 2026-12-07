@@ -19,6 +19,10 @@ services:
     <<: *hardened
     image: grafana/alloy:v1.10.2@sha256:bcf27f18c4402869af112fb39e35e1db3804a404686f4caa20bdf77814219223
     command: ["run", "--server.http.listen-addr=127.0.0.1:12345", "--storage.path=/var/lib/alloy/data", "/etc/alloy/config.alloy"]
+    # The image's own user: with cap_drop ALL, root could not enter its data folder (owned by 473, mode 770). The docker group's id
+    # (written by scripts/make-monitoring.sh) lets it read the socket, nothing more.
+    user: "473:473"
+    group_add: ["${DOCKER_GID:?run scripts/make-monitoring.sh}"]
     env_file: .env
     environment:
       HOSTNAME_LABEL: ${HOSTNAME_LABEL:-regisse-prod}

@@ -13,6 +13,7 @@ setval() { # key value: only fills an empty value, never overwrites
 }
 setval MONITOR_DB_PASSWORD "$(openssl rand -hex 24)"
 setval MONITOR_REDIS_PASSWORD "$(openssl rand -hex 24)"
+setval DOCKER_GID "$(stat -c %g /var/run/docker.sock 2>/dev/null || stat -f %g /var/run/docker.sock)"   # lets the agent (user 473) read the socket
 setval GRAFANA_ADMIN_PASSWORD "$(openssl rand -base64 24 | tr -d '/+=')"
 set -a; source monitoring/.env; set +a
 PSQL() { docker compose exec -T -e PGPASSWORD="$POSTGRES_PASSWORD" postgres psql -v ON_ERROR_STOP=1 -U postgres "$@"; }
