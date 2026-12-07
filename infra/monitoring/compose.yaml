@@ -1,11 +1,15 @@
 name: monitoring
 
-# Monitoring agent stack: scrapes metrics and collects logs on this host and ships them to Grafana Cloud (managed).
-# Nothing here publishes a port. Exporters are reachable only on infra_net, and only by the agent.
-# Credentials: monitoring/.env (gitignored), see .env.example. Start with `make monitoring-up` after `scripts/make-monitoring.sh`.
+# Monitoring, self-hosted on this server (no outside account): the agent (Alloy) scrapes metrics and collects logs, VictoriaMetrics keeps
+# the metrics 30 days, Loki the logs 14 days, vmalert evaluates alerts.yaml and Alertmanager sends what fires to Telegram. Grafana shows it all.
+# The only published port is Grafana on the loopback address: open it from your Mac with `ssh -L 3000:127.0.0.1:3000 <admin>@<server>`.
+# Everything else is reachable only on infra_net. Credentials: monitoring/.env (gitignored), see .env.example; the Alertmanager file
+# (with the Telegram token) is generated into infra/secrets/monitoring/. Start with `make monitoring-up` after `scripts/make-monitoring.sh`.
+# What runs on the box cannot report the box being down: pair it with an outside uptime check (docs/staging.md, monitoring).
 
 x-hardened: &hardened
   restart: unless-stopped
+  init: true   # tini as PID 1 reaps orphans (a timed-out health check left 188 zombies in scolaris on 2026-12-07)
   networks: [infra_net]
   security_opt: ["no-new-privileges:true"]
   cap_drop: [ALL]
@@ -63,9 +67,80 @@ services:
       - /:/host:ro,rslave
     mem_limit: 64m
 
+  # --- storage, alerting and dashboards (self-hosted) ---
+  victoriametrics:
+    <<: *hardened
+    image: victoriametrics/victoria-metrics:v1.102.1@sha256:8d34a7572df2ef57ef3e55257c112b1ba1c3ca0fecb138fea5cfed882c0cdb07
+    command: ["-storageDataPath=/storage", "-retentionPeriod=30d", "-httpListenAddr=:8428", "-memory.allowedPercent=50", "-search.maxUniqueTimeseries=50000"]
+    volumes: [vm_data:/storage]
+    read_only: true
+    mem_limit: 384m
+    cpus: 0.5
+
+  loki:
+    <<: *hardened
+    image: grafana/loki:3.4.2@sha256:58a6c186ce78ba04d58bfe2a927eff296ba733a430df09645d56cdc158f3ba08
+    command: ["-config.file=/etc/loki/loki.yaml"]
+    volumes:
+      - ./loki.yaml:/etc/loki/loki.yaml:ro
+      - loki_data:/loki
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 384m
+    cpus: 0.5
+
+  vmalert:
+    <<: *hardened
+    image: victoriametrics/vmalert:v1.102.1@sha256:53c9a4a0a136c73b0a8ab74db42c1a2c0c4b511ec037761a42a6029996652e9e
+    # remoteWrite/remoteRead keep the alert state in VictoriaMetrics, so a restart does not reset every `for:` timer
+    command: ["-rule=/etc/alerts/alerts.yaml", "-datasource.url=http://victoriametrics:8428", "-notifier.url=http://alertmanager:9093",
+              "-remoteWrite.url=http://victoriametrics:8428", "-remoteRead.url=http://victoriametrics:8428", "-evaluationInterval=30s",
+              "-external.url=http://localhost:3000"]
+    volumes: [./alerts.yaml:/etc/alerts/alerts.yaml:ro]
+    read_only: true
+    mem_limit: 64m
+    cpus: 0.25
+
+  alertmanager:
+    <<: *hardened
+    image: prom/alertmanager:v0.28.1@sha256:27c475db5fb156cab31d5c18a4251ac7ed567746a2483ff264516437a39b15ba
+    command: ["--config.file=/etc/alertmanager/alertmanager.yml", "--storage.path=/alertmanager", "--cluster.listen-address="]
+    volumes:
+      - ../secrets/monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro   # written by scripts/make-monitoring.sh
+      - am_data:/alertmanager
+    read_only: true
+    mem_limit: 64m
+    cpus: 0.25
+
+  grafana:
+    <<: *hardened
+    image: grafana/grafana:11.5.2@sha256:8b37a2f028f164ce7b9889e1765b9d6ee23fec80f871d156fbf436d6198d32b7
+    ports: ["127.0.0.1:3000:3000"]   # loopback only: never reachable from the internet (the firewall would block it too)
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?run scripts/make-monitoring.sh}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_SERVER_ROOT_URL: http://localhost:3000
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana-dashboards:ro
+      - grafana_data:/var/lib/grafana
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 256m
+    cpus: 0.5
+
 networks:
   infra_net:
     external: true
 
 volumes:
   alloy_data:
+  vm_data:
+  loki_data:
+  am_data:
+  grafana_data:

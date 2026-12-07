@@ -183,6 +183,28 @@ Proof: four `200`; only 22, 80 and 443 open.
 
 Rollback drill, once a second version exists: deploy it, run `--previous`, check the site, deploy it again.
 
+## 8b. Monitoring, self-hosted on this server [server, in `/srv/regisse/platform/infra`]
+
+Owner decision 2026-12-07: no outside account. The agent (Alloy) scrapes every API's `/metrics` and the exporters, and collects the
+container logs; VictoriaMetrics keeps metrics 30 days, Loki logs 14 days; vmalert evaluates `monitoring/alerts.yaml`; Alertmanager sends
+to Telegram; Grafana shows the "Platform overview" dashboard. About 0.6-0.9 GB of memory in all.
+
+```
+scripts/make-monitoring.sh     # monitor DB/Redis users, monitoring/.env, Grafana password, Alertmanager file (alerts only in Grafana until Telegram is set)
+# copy each API's metrics token into monitoring/.env (AUTH_, SCOLARIS_, EVENTAFRIK_, SUPERMARKET_, FIDELIA_METRICS_TOKEN; see .env.example)
+make monitoring-up
+```
+Grafana [you, on your Mac]: `ssh -N -L 3000:127.0.0.1:3000 regis@<SERVER_IP>`, then http://localhost:3000, user `admin`, password
+`GRAFANA_ADMIN_PASSWORD` in `monitoring/.env` (read it on the server; never paste it into a chat). Port 3000 is bound to loopback only.
+
+Telegram [you]: create a bot with @BotFather, write any message to it, open `https://api.telegram.org/bot<TOKEN>/getUpdates` for
+`chat.id`. Put `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` into `monitoring/.env` yourself, then `scripts/make-alertmanager.sh` and
+`docker compose -f monitoring/compose.yaml --env-file monitoring/.env restart alertmanager`.
+
+Proof: in Grafana > Explore, `up` is 1 for auth, scolaris, eventafrik, supermarket, fidelia, postgres, redis, node, containers; `{host="regisse-staging"}`
+in Loki shows log lines; vmalert lists 18 rules. Outside check: monitoring on the box cannot report the box itself down. Add a free
+uptime check (UptimeRobot or Healthchecks.io) on `https://auth-api.<DOMAIN>/healthz`.
+
 ## 9. Restore from R2 [you, on your Mac; the private key stays there]
 
 Right after a backup, on the server: `/srv/regisse/platform/infra/scripts/table-counts.sh db_scolaris > /tmp/scolaris.counts`.

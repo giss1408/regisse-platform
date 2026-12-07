@@ -58,7 +58,7 @@ jobs:
       - name: Compose files are valid
         run: |
           touch infra/monitoring/.env
-          MONITOR_DB_PASSWORD=x MONITOR_REDIS_PASSWORD=x docker compose -f infra/monitoring/compose.yaml config -q
+          MONITOR_DB_PASSWORD=x MONITOR_REDIS_PASSWORD=x GRAFANA_ADMIN_PASSWORD=x docker compose -f infra/monitoring/compose.yaml config -q
           POSTGRES_PASSWORD=x REDIS_ADMIN_PASSWORD=x docker compose -f infra/compose.yaml config -q
       - name: Product network isolation (stand-in containers)
         run: infra/tests/isolation.sh
@@ -71,8 +71,19 @@ jobs:
           cp infra/servers.d/cloudflare.caddy.example /tmp/cd/servers.d/cloudflare.caddy; check
       - name: Alloy config parses
         run: docker run --rm -v "$PWD/infra/monitoring/config.alloy:/c.alloy:ro" grafana/alloy:v1.10.2 fmt /c.alloy > /dev/null
-      - name: Alert rules are valid YAML
-        run: python3 -c "import yaml,sys; yaml.safe_load(open('infra/monitoring/alerts.yaml'))" || (pip install pyyaml && python3 -c "import yaml; yaml.safe_load(open('infra/monitoring/alerts.yaml'))")
+      - name: Monitoring stack (alert rules, Loki, Alertmanager, scrape targets, exposure)
+        run: |
+          pip install -q pyyaml
+          V=infra/monitoring; img(){ sed -n "s|^ *image: \($1[^ ]*\).*|\1|p" $V/compose.yaml; }
+          docker run --rm -v "$PWD/$V/alerts.yaml:/a.yaml:ro" "$(img victoriametrics/vmalert)" -rule=/a.yaml -dryRun
+          docker run --rm -v "$PWD/$V/loki.yaml:/l.yaml:ro" "$(img grafana/loki)" -config.file=/l.yaml -verify-config
+          for e in none tg; do
+            [ $e = tg ] && printf 'TELEGRAM_BOT_TOKEN=1:a\nTELEGRAM_CHAT_ID=1\n' > /tmp/am.env || : > /tmp/am.env
+            MONITORING_ENV=/tmp/am.env infra/scripts/make-alertmanager.sh --print > /tmp/am.yml
+            docker run --rm --entrypoint amtool -v /tmp/am.yml:/am.yml:ro "$(img prom/alertmanager)" check-config /am.yml
+          done
+          tests/test_monitoring_targets.sh
+          tests/test_monitoring_selfhosted.sh
       - name: No secrets tracked
         run: "! git ls-files | grep -E '(^|/)(\\.env|.*\\.generated\\.env)$|infra/secrets/.*\\.env$'"
 

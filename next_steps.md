@@ -19,7 +19,7 @@ The other apps are not finished: do NOT migrate or add tests for them until the 
 | 3. `regisse_kit` v0.1, extracted from flariane only | DONE | `platform/kit`: 38 tests (incl. flariane parity vectors); adopted in flariane via thin wrappers; flariane pytest 155/155 and e2e 101/101 after adoption |
 | 3b. `auth` service v0.1 (`platform/auth`) | DONE as a service; flariane NOT yet a consumer | 23 unit/integration tests (PG17), e2e through Caddy 32/32, kit 49 tests incl. `regisse_kit.sso` |
 | 4-5. Other products | PARKED (not finished by owner) | |
-| 7. Monitoring (Grafana Cloud agent, kit observability, 18 alert rules) | BUILT, NOT RUNNING | Steps 28, 32, 35; needs the Grafana Cloud account, Telegram contact point, `mimirtool rules load` |
+| 7. Monitoring (self-hosted: Alloy, VictoriaMetrics, Loki, vmalert, Alertmanager, Grafana; 18 alert rules) | RUNNING ON STAGING | Owner chose self-hosted over Grafana Cloud (2026-12-07); runbook `docs/staging.md` 8b; Telegram bot and outside uptime check are the owner's steps |
 | 8. Security hardening of auth and infra (fail-closed config, key versioning, append-only audit, Postgres TLS, Caddy limits, image digests, CI) | BUILT, NOT APPLIED to the running stack | Steps 29-31, 36; kit 72, auth 158 |
 | 9. Kit rollout (observability, headers, masking, hardened containers) | fidelia, supermarket, scolaris DONE on `platform/observability-hardening`; flariane TODO (live) | Steps 32, 35 |
 | 6. Final e2e (flariane through infra + auth) | TODO | |
@@ -81,7 +81,7 @@ scripts/remove-product.sh <name> --yes   # DESTRUCTIVE
 
 ## Known gaps / TODO in infra
 - Backup container/cron not defined (script exists; schedule on the host with cron or a sidecar when deploying).
-- Monitoring is built but not running: see "Open next steps" above (needs the Grafana Cloud account).
+- Monitoring runs self-hosted on staging (docs/staging.md 8b); alerts reach Telegram once the owner adds the bot.
 - Postgres tuning defaults in `.env.example` are LOCAL-sized; production values in plan section 8 Phase 1.
 
 ## Where we stopped (owner said: stop after the e2e step, 2026-11-19)

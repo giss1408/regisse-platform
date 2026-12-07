@@ -1,6 +1,5 @@
-# Prometheus-format alert rules for Grafana Cloud (Mimir ruler). Load with:
-#   mimirtool rules load --address=<ruler url> --id=<instance id> --key=<token> monitoring/alerts.yaml
-# Contact point: create a Telegram contact point in Grafana Cloud (Alerting > Contact points) and route severity=~"page|warn" to it.
+# Prometheus-format alert rules, evaluated on this server by vmalert (monitoring/compose.yaml) every 30 s; what fires goes to
+# Alertmanager, which sends it to Telegram (scripts/make-alertmanager.sh). Firing alerts are also listed in Grafana.
 groups:
   - name: platform-availability
     rules:

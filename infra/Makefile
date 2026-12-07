@@ -36,10 +36,10 @@ restore-test:
 smoke:           ## end-to-end smoke test of the infra (uses a throwaway demo product)
 	@tests/smoke.sh
 
-monitoring-init: ## create the read-only monitor DB/Redis identities and monitoring/.env
+monitoring-init: ## create the read-only monitor DB/Redis identities, monitoring/.env and the Alertmanager file
 	@scripts/make-monitoring.sh
 
-monitoring-up:   ## start the agent + exporters (ships to Grafana Cloud)
+monitoring-up:   ## start monitoring on this server (agent, exporters, VictoriaMetrics, Loki, vmalert, Alertmanager, Grafana)
 	docker compose -f monitoring/compose.yaml --env-file monitoring/.env up -d --wait
 
 monitoring-down:

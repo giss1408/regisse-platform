@@ -13,6 +13,7 @@ setval() { # key value: only fills an empty value, never overwrites
 }
 setval MONITOR_DB_PASSWORD "$(openssl rand -hex 24)"
 setval MONITOR_REDIS_PASSWORD "$(openssl rand -hex 24)"
+setval GRAFANA_ADMIN_PASSWORD "$(openssl rand -base64 24 | tr -d '/+=')"
 set -a; source monitoring/.env; set +a
 PSQL() { docker compose exec -T -e PGPASSWORD="$POSTGRES_PASSWORD" postgres psql -v ON_ERROR_STOP=1 -U postgres "$@"; }
 PSQL -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='monitor') THEN CREATE ROLE monitor LOGIN; END IF; END \$\$;" >/dev/null
@@ -21,4 +22,5 @@ PSQL -c "REVOKE CONNECT ON DATABASE postgres FROM PUBLIC; GRANT CONNECT ON DATAB
 RCLI() { docker compose exec -T redis redis-cli --no-auth-warning -a "$REDIS_ADMIN_PASSWORD" "$@"; }
 RCLI ACL SETUSER monitor on ">$MONITOR_REDIS_PASSWORD" '~*' '-@all' '+info' '+ping' '+client|list' '+slowlog|get' '+slowlog|len' '+latency|latest' '+config|get' '+dbsize' '+scan' '+type' '+ttl' '+memory|usage' >/dev/null
 RCLI ACL SAVE >/dev/null
-echo "monitor identities ready; fill the GRAFANA_* values in monitoring/.env, then: make monitoring-up"
+scripts/make-alertmanager.sh
+echo "monitor identities ready; Grafana user admin, password GRAFANA_ADMIN_PASSWORD in monitoring/.env. Next: make monitoring-up"
