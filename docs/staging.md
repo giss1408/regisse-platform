@@ -124,6 +124,29 @@ Proof: `make-product-env.sh` prints no `EMPTY OR UNRESOLVED`; `https://eventafri
 
 `git -C platform pull` moves the platform scripts and proxy files to the latest `main`; auth itself changes only with `deploy.sh auth`.
 
+## 7c. Adding the supermarket
+
+Memory: web 512 MB, maintenance 192 MB, site 64 MB as limits; measured about 190, 45 and 10 MB. Uploaded product images live in the
+compose volume `supermarket_media` (shared read-only with the site): it is not in the database backups, so copy it out before you
+remove the volume or move servers (`docker run --rm -v supermarket_media:/m -v "$PWD":/b alpine tar czf /b/media.tgz -C /m .`).
+
+1. **[you]** Cloudflare DNS, proxy off: `supermarket.staging` and `supermarket-api.staging` to `<SERVER_IP>`.
+2. **[you]** After CI is green on `main` of supermarket-app (the `images` job): make the packages `supermarket-backend` and
+   `supermarket-site` public.
+3. **[server]** The GitHub repository is called `supeermarket-app`; the folder on the server must be `supermarket-app` (deploy.sh looks there).
+```
+cd /srv/regisse && git -C platform pull --ff-only && git clone https://github.com/giss1408/supeermarket-app.git supermarket-app
+cd platform/infra
+scripts/new-product.sh supermarket --max-body 6MB
+scripts/add-service-key.sh supermarket
+(cd ../auth && docker compose -f compose.deployed.yaml up -d --wait)      # auth reads the new key: a few seconds without sign-in
+scripts/make-product-env.sh supermarket ../../supermarket-app/.env.platform --defaults ../../supermarket-app/platform.env.defaults
+scripts/deploy.sh supermarket "$(git -C /srv/regisse/supermarket-app rev-parse origin/main)"
+../../supermarket-app/deploy/install-web.sh      # both addresses; run it again after any new-product.sh supermarket
+```
+Proof: `make-product-env.sh` prints no `EMPTY OR UNRESOLVED`; `https://supermarket-api.staging.regisse.com/readyz` and
+`https://supermarket.staging.regisse.com/` answer 200.
+
 ## 8. Checks [you, on your Mac]
 
 ```

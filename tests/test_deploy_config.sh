@@ -9,7 +9,7 @@ pass=0; failn=0; ok(){ echo "  PASS  $1"; pass=$((pass+1)); }; bad(){ echo "  FA
 # resolved compose config with an empty settings file: prints "service image RUN_MIGRATIONS"
 conf(){ # compose-file [VAR=value ...]
   local f="$1"; shift; mkdir -p "$T/c"; cp "$f" "$T/c/compose.yaml"; : > "$T/c/.env.platform"
-  env -u AUTH_IMAGE -u SCOLARIS_IMAGE -u SCOLARIS_SITE_IMAGE -u EVENTAFRIK_IMAGE -u EVENTAFRIK_SITE_IMAGE -u RUN_MIGRATIONS "$@" docker compose -f "$T/c/compose.yaml" config --format json 2>/dev/null \
+  env -u AUTH_IMAGE -u SCOLARIS_IMAGE -u SCOLARIS_SITE_IMAGE -u EVENTAFRIK_IMAGE -u EVENTAFRIK_SITE_IMAGE -u SUPERMARKET_IMAGE -u SUPERMARKET_SITE_IMAGE -u RUN_MIGRATIONS "$@" docker compose -f "$T/c/compose.yaml" config --format json 2>/dev/null \
     | python3 -c 'import json,sys; [print(n, s.get("image"), (s.get("environment") or {}).get("RUN_MIGRATIONS","-")) for n,s in sorted(json.load(sys.stdin)["services"].items())]'
 }
 A="$ROOT/auth/compose.platform.yaml"; S="$REPOS/scolaris/compose.platform.yaml"
@@ -20,6 +20,18 @@ A="$ROOT/auth/compose.platform.yaml"; S="$REPOS/scolaris/compose.platform.yaml"
 E="$REPOS/eventAfrik/compose.platform.yaml"
 [ "$(conf "$E")" = "$(printf 'site eventafrik-site:local -\nweb eventafrik-backend:local 1')" ] && ok "eventafrik: the local images and migrations by default" || bad "eventafrik defaults: $(conf "$E" | tr '\n' ';')"
 [ "$(conf "$E" EVENTAFRIK_IMAGE=r/b:1 EVENTAFRIK_SITE_IMAGE=r/s:1 RUN_MIGRATIONS=0)" = "$(printf 'site r/s:1 -\nweb r/b:1 0')" ] && ok "eventafrik: both images follow their variables" || bad "eventafrik set: $(conf "$E" EVENTAFRIK_IMAGE=r/b:1 EVENTAFRIK_SITE_IMAGE=r/s:1 RUN_MIGRATIONS=0 | tr '\n' ';')"
+
+M="$REPOS/supermarket-app/compose.platform.yaml"
+[ "$(conf "$M")" = "$(printf 'maintenance supermarket-backend:local -\nsite supermarket-site:local -\nweb supermarket-backend:local 1')" ] && ok "supermarket: the local images and migrations by default" || bad "supermarket defaults: $(conf "$M" | tr '\n' ';')"
+[ "$(conf "$M" SUPERMARKET_IMAGE=r/b:1 SUPERMARKET_SITE_IMAGE=r/s:1 RUN_MIGRATIONS=0)" = "$(printf 'maintenance r/b:1 -\nsite r/s:1 -\nweb r/b:1 0')" ] && ok "supermarket: all three services follow their variables" || bad "supermarket set: $(conf "$M" SUPERMARKET_IMAGE=r/b:1 SUPERMARKET_SITE_IMAGE=r/s:1 RUN_MIGRATIONS=0 | tr '\n' ';')"
+# its start command is in the compose file (not the image): python manage.py migrate, then gunicorn, both replaced by stand-ins
+mkdir -p "$T/smstub"
+printf '#!/bin/sh\necho "python $*" >> "$LOG"\nexit ${MIGRATE_EXIT:-0}\n' > "$T/smstub/python"; printf '#!/bin/sh\necho gunicorn >> "$LOG"\n' > "$T/smstub/gunicorn"; chmod +x "$T/smstub/"*
+smcmd=$(mkdir -p "$T/c"; cp "$M" "$T/c/compose.yaml"; : > "$T/c/.env.platform"; docker compose -f "$T/c/compose.yaml" config --format json 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin)["services"]["web"]["command"][2].replace("$$","$"))')
+smrun(){ : > "$T/log"; env -u RUN_MIGRATIONS "$@" LOG="$T/log" PATH="$T/smstub:$PATH" sh -c "$smcmd" >/dev/null 2>&1; cut -d' ' -f1-3 "$T/log" | tr '\n' ';'; }
+[ "$(smrun RUN_MIGRATIONS=0)" = "gunicorn;" ] && ok "supermarket: RUN_MIGRATIONS=0 starts the server without migrating" || bad "supermarket 0: $(smrun RUN_MIGRATIONS=0)"
+[ "$(smrun)" = "python manage.py migrate;gunicorn;" ] && ok "supermarket: by default it migrates, then starts" || bad "supermarket default: $(smrun)"
+[ "$(smrun MIGRATE_EXIT=1)" = "python manage.py migrate;" ] && ok "supermarket: a failed migration does not start the server" || bad "supermarket failed migration: $(smrun MIGRATE_EXIT=1)"
 
 # what the public address renders to on the server (nothing local may remain)
 web=$(printf 'DOMAIN=staging.example.com\nSITE_SCHEME=\n' > "$T/infra.env"; INFRA_ENV="$T/infra.env" bash "$REPOS/eventAfrik/deploy/install-web.sh" --print 2>&1)

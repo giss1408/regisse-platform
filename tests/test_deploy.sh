@@ -17,7 +17,7 @@ cat > "$T/bin/docker" <<'F'
 if [ "$1" = pull ]; then echo "pull $2" >> "$LOG"; [ -n "${FAIL_PULL:-}" ] && [[ "$2" == *"$FAIL_PULL"* ]] && exit 1; exit 0; fi
 if [ "$1" = compose ]; then
   file=""; prev=""; for a in "$@"; do [ "$prev" = -f ] && file="$a"; prev="$a"; done
-  img="${AUTH_IMAGE:-}${SCOLARIS_IMAGE:-}${EVENTAFRIK_IMAGE:-}"; echo "file=$file content=$(cat "$file" 2>/dev/null)" >> "$LOG.files"; echo "up dir=${PWD##*/srv/} head=$(git rev-parse HEAD) image=$img site=${SCOLARIS_SITE_IMAGE:-} migrate=${RUN_MIGRATIONS:-unset} site_url=${SITE_URL:-unset} args=${*:2}" >> "$LOG"
+  img="${AUTH_IMAGE:-}${SCOLARIS_IMAGE:-}${EVENTAFRIK_IMAGE:-}${SUPERMARKET_IMAGE:-}"; echo "file=$file content=$(cat "$file" 2>/dev/null)" >> "$LOG.files"; echo "up dir=${PWD##*/srv/} head=$(git rev-parse HEAD) image=$img site=${SCOLARIS_SITE_IMAGE:-}${SUPERMARKET_SITE_IMAGE:-} migrate=${RUN_MIGRATIONS:-unset} site_url=${SITE_URL:-unset} args=${*:2}" >> "$LOG"
   [ -n "${FAIL_UP:-}" ] && [[ "$img" == *"$FAIL_UP"* ]] && exit 1; exit 0; fi
 exit 0
 F
@@ -74,6 +74,17 @@ echo "MINE=1" > "$T/srv/scolaris/.env"; ENVS=(); run scolaris "$scolaris_3"
 rm "$T/srv/scolaris/.env"
 ENVS=(); run flariane "$platform_2"; [ $RC != 0 ] && [ ! -s "$LOG" ] && ok "an unknown product is refused" || bad "unknown product accepted"
 ENVS=(); run scolaris; [ $RC != 0 ] && [ ! -s "$LOG" ] && ok "without a commit it refuses" || bad "no commit accepted"
+
+# supermarket: the repository folder is supermarket-app; two images, migrations unless rolled back
+mkdir -p "$T/srv/supermarket-app"; g "$T/srv/supermarket-app" init -q
+for n in 1 2; do echo "$n" > "$T/srv/supermarket-app/version"; echo c > "$T/srv/supermarket-app/compose.platform.yaml"; echo .env > "$T/srv/supermarket-app/.gitignore"
+  g "$T/srv/supermarket-app" add -A; g "$T/srv/supermarket-app" commit -qm "v$n"; eval "sm_$n=\$(git -C $T/srv/supermarket-app rev-parse HEAD)"; done
+ENVS=(); run supermarket "$sm_1"
+[ $RC = 0 ] && grep -q "^pull $R/supermarket-backend:$sm_1$" "$LOG" && grep -q "^pull $R/supermarket-site:$sm_1$" "$LOG" && ok "supermarket deploys its two images" || bad "supermarket: $OUT"
+grep -q "^up dir=supermarket-app head=$sm_1 image=$R/supermarket-backend:$sm_1 site=$R/supermarket-site:$sm_1 migrate=1 .*up -d --no-build --wait" "$LOG" && ok "...from its own folder, at that commit, migrating" || bad "supermarket up: $(grep ^up "$LOG")"
+grep -qx "SUPERMARKET_IMAGE=$R/supermarket-backend:$sm_1" "$T/srv/supermarket-app/.env" && grep -qx "SUPERMARKET_SITE_IMAGE=$R/supermarket-site:$sm_1" "$T/srv/supermarket-app/.env" && ok "a manual compose run in supermarket-app uses the deployed images" || bad "supermarket-app/.env: $(cat "$T/srv/supermarket-app/.env" 2>/dev/null)"
+ENVS=(); run supermarket "$sm_2"; ENVS=(); run supermarket --previous
+[ $RC = 0 ] && grep -q "head=$sm_1 .*migrate=0" "$LOG" && [ "$(state supermarket.current)" = "$sm_1" ] && ok "supermarket --previous goes back without migrating" || bad "supermarket previous: $OUT / $(grep ^up "$LOG")"
 
 # eventafrik: its own repository folder, and the site's public address comes from the platform's domain (never a localhost default)
 mkdir -p "$T/srv/eventAfrik" "$T/srv/platform/infra"; g "$T/srv/eventAfrik" init -q

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Puts one commit's images in service on this server, and goes back if the new version does not become healthy.
-#   deploy.sh <auth|scolaris|eventafrik> <commit>   pull, back up the databases, check out, start, wait until healthy
+#   deploy.sh <auth|scolaris|eventafrik|supermarket> <commit>   pull, back up the databases, check out, start, wait until healthy
 #   deploy.sh <product> <commit> --rollback         the same without database migrations (an older image cannot migrate a newer database)
 #   deploy.sh <product> --previous                  back to the version that ran before this one
 # State (what runs, what ran before, the variables in force) is kept in /srv/regisse/state. The variables are also written to <product dir>/.env,
@@ -19,7 +19,8 @@ main() {
     auth) repo="$root/platform"; dir="$repo/auth"; names=(AUTH_IMAGE=auth-backend) ;;
     scolaris) repo="$root/scolaris"; dir="$repo"; names=(SCOLARIS_IMAGE=scolaris-backend SCOLARIS_SITE_IMAGE=scolaris-site) ;;
     eventafrik) repo="$root/eventAfrik"; dir="$repo"; names=(EVENTAFRIK_IMAGE=eventafrik-backend EVENTAFRIK_SITE_IMAGE=eventafrik-site) ;;
-    *) echo "usage: $0 <auth|scolaris|eventafrik> <commit> [--rollback] | <auth|scolaris|eventafrik> --previous" >&2; return 2 ;;
+    supermarket) repo="$root/supermarket-app"; dir="$repo"; names=(SUPERMARKET_IMAGE=supermarket-backend SUPERMARKET_SITE_IMAGE=supermarket-site) ;;
+    *) echo "usage: $0 <auth|scolaris|eventafrik|supermarket> <commit> [--rollback] | <auth|scolaris|eventafrik|supermarket> --previous" >&2; return 2 ;;
   esac
   if [ "$want" = "--previous" ]; then
     want="$(cat "$state/$product.previous" 2>/dev/null || true)"; migrate=0
