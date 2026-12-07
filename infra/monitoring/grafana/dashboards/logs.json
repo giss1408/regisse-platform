@@ -1,0 +1,157 @@
+{
+ "uid": "logs",
+ "title": "Logs",
+ "description": "Search the container logs (14 days). Phone numbers, JWTs and bearer tokens are masked before storage.",
+ "tags": [
+  "platform"
+ ],
+ "timezone": "browser",
+ "schemaVersion": 39,
+ "editable": false,
+ "graphTooltip": 1,
+ "refresh": "30s",
+ "time": {
+  "from": "now-1h",
+  "to": "now"
+ },
+ "templating": {
+  "list": [
+   {
+    "type": "query",
+    "name": "container",
+    "label": "Container",
+    "datasource": {
+     "type": "loki",
+     "uid": "loki"
+    },
+    "query": "label_values(container)",
+    "refresh": 2,
+    "sort": 1,
+    "includeAll": true,
+    "multi": true,
+    "current": {},
+    "options": [],
+    "hide": 0,
+    "allValue": ".+"
+   },
+   {
+    "type": "textbox",
+    "name": "search",
+    "label": "Contains",
+    "query": "",
+    "current": {
+     "value": ""
+    },
+    "hide": 0
+   },
+   {
+    "type": "custom",
+    "name": "level",
+    "label": "Only",
+    "query": "all lines : ,errors : (?i)error|critical|traceback,warnings and errors : (?i)warn|error|critical|traceback",
+    "current": {
+     "text": "all lines",
+     "value": ""
+    },
+    "options": [],
+    "hide": 0
+   }
+  ]
+ },
+ "annotations": {
+  "list": []
+ },
+ "panels": [
+  {
+   "type": "timeseries",
+   "title": "Lines per minute",
+   "description": "",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (container) (count_over_time({container=~\"$container\"} |= \"$search\" |~ \"$level\" [1m]))",
+     "legendFormat": "{{container}}",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 40,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "normal"
+      },
+      "drawStyle": "bars"
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "right",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 1,
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 24,
+    "h": 7
+   }
+  },
+  {
+   "type": "logs",
+   "title": "Lines",
+   "description": "",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "{container=~\"$container\"} |= \"$search\" |~ \"$level\"",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     }
+    }
+   ],
+   "options": {
+    "showTime": true,
+    "wrapLogMessage": true,
+    "sortOrder": "Descending",
+    "enableLogDetails": true,
+    "prettifyLogMessage": false,
+    "dedupStrategy": "none"
+   },
+   "id": 2,
+   "gridPos": {
+    "x": 0,
+    "y": 7,
+    "w": 24,
+    "h": 22
+   }
+  }
+ ]
+}

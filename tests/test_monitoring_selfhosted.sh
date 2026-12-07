@@ -36,7 +36,9 @@ done < <("$PY3" -c "$PY" "$M/compose.yaml" "$M/grafana/provisioning/datasources/
 [ "$n" -eq 8 ] || bad "the compose checks did not all run ($n of 8)"
 grep -q 'victoriametrics:8428/api/v1/write' "$M/config.alloy" && grep -q 'loki:3100/loki/api/v1/push' "$M/config.alloy" && ! grep -q 'GRAFANA_' "$M/config.alloy" \
   && ok "the agent writes to this server only" || bad "config.alloy still points elsewhere"
-python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["uid"] and d["panels"]' "$M/grafana/dashboards/platform-overview.json" && ok "the overview dashboard parses" || bad "dashboard JSON"
+mkdir -p "$T/dash"; DASHBOARDS_OUT="$T/dash" python3 "$M/grafana/build_dashboards.py" >/dev/null \
+  && diff -r "$T/dash" "$M/grafana/dashboards" >/dev/null && ok "the dashboards match build_dashboards.py (run it after editing)" || bad "grafana/dashboards is out of date: python3 infra/monitoring/grafana/build_dashboards.py"
+python3 -c 'import json,sys; u=[json.load(open(f))["uid"] for f in sys.argv[1:]]; assert len(u)==len(set(u))>=6' "$M"/grafana/dashboards/*.json && ok "six or more dashboards, unique ids" || bad "dashboard ids missing or repeated"
 AM="$ROOT/infra/scripts/make-alertmanager.sh"
 printf 'TELEGRAM_BOT_TOKEN=\nTELEGRAM_CHAT_ID=\n' > "$T/none.env"
 out=$(MONITORING_ENV="$T/none.env" bash "$AM" --print); grep -q "receiver: grafana-only" <<<"$out" && ! grep -q telegram <<<"$out" && ok "no Telegram values: alerts only in Grafana" || bad "no-telegram: $out"

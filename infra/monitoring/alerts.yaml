@@ -8,6 +8,12 @@ groups:
         for: 3m
         labels: {severity: page}
         annotations: {summary: "{{ $labels.job }} is not answering its metrics scrape"}
+      - alert: DataStoreUnreachable
+        # the exporter itself answers (up == 1) while it cannot reach Postgres or Redis: ScrapeTargetDown does not see this
+        expr: pg_up == 0 or redis_up == 0
+        for: 3m
+        labels: {severity: page}
+        annotations: {summary: "the {{ $labels.job }} exporter cannot reach its database (down, or the monitor login refused)"}
       - alert: HighServerErrorRate
         expr: sum by (service) (rate(http_requests_total{status=~"5.."}[5m])) / sum by (service) (rate(http_requests_total[5m])) > 0.05
         for: 5m
@@ -21,7 +27,7 @@ groups:
   - name: platform-infra
     rules:
       - alert: DiskAlmostFull
-        expr: (node_filesystem_avail_bytes{mountpoint="/host"} / node_filesystem_size_bytes{mountpoint="/host"}) < 0.15
+        expr: (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) < 0.15
         for: 10m
         labels: {severity: page}
         annotations: {summary: "Less than 15% disk left"}

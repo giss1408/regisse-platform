@@ -1,40 +1,50 @@
 {
  "uid": "platform-overview",
  "title": "Platform overview",
+ "description": "Every service at a glance; the links at the top lead to the detail dashboards.",
  "tags": [
   "platform"
  ],
  "timezone": "browser",
  "schemaVersion": 39,
+ "editable": false,
+ "graphTooltip": 1,
+ "refresh": "1m",
  "time": {
   "from": "now-6h",
   "to": "now"
  },
- "refresh": "1m",
+ "templating": {
+  "list": []
+ },
+ "annotations": {
+  "list": []
+ },
  "panels": [
   {
-   "id": 1,
    "type": "stat",
    "title": "Up (1 = answering its metrics scrape)",
+   "description": "",
    "datasource": {
     "type": "prometheus",
     "uid": "victoriametrics"
-   },
-   "gridPos": {
-    "x": 0,
-    "y": 0,
-    "w": 24,
-    "h": 4
    },
    "targets": [
     {
      "refId": "A",
      "expr": "up",
-     "legendFormat": "{{job}}"
+     "legendFormat": "{{job}}",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "victoriametrics"
+     },
+     "instant": true,
+     "range": false
     }
    ],
    "fieldConfig": {
     "defaults": {
+     "unit": "short",
      "thresholds": {
       "mode": "absolute",
       "steps": [
@@ -55,278 +65,435 @@
    "options": {
     "colorMode": "background",
     "graphMode": "none",
+    "textMode": "value_and_name",
     "reduceOptions": {
      "calcs": [
       "lastNotNull"
      ]
     },
-    "textMode": "value_and_name"
+    "justifyMode": "center"
+   },
+   "id": 1,
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 24,
+    "h": 4
    }
   },
   {
-   "id": 2,
    "type": "timeseries",
-   "title": "Requests per second",
+   "title": "Requests / s",
+   "description": "",
    "datasource": {
     "type": "prometheus",
     "uid": "victoriametrics"
-   },
-   "gridPos": {
-    "x": 0,
-    "y": 4,
-    "w": 12,
-    "h": 8
    },
    "targets": [
     {
      "refId": "A",
      "expr": "sum by (service) (rate(http_requests_total[5m]))",
-     "legendFormat": "{{service}}"
+     "legendFormat": "{{service}}",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "victoriametrics"
+     }
     }
    ],
    "fieldConfig": {
     "defaults": {
-     "unit": "reqps"
+     "unit": "reqps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never"
+     },
+     "min": 0
     },
     "overrides": []
    },
    "options": {
     "legend": {
-     "displayMode": "list",
-     "placement": "bottom"
+     "displayMode": "table",
+     "placement": "right",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
     }
-   }
-  },
-  {
-   "id": 3,
-   "type": "timeseries",
-   "title": "Server errors (5xx) per second",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "victoriametrics"
    },
+   "id": 2,
    "gridPos": {
-    "x": 12,
+    "x": 0,
     "y": 4,
     "w": 12,
     "h": 8
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Server errors (5xx) / s",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "victoriametrics"
    },
    "targets": [
     {
      "refId": "A",
      "expr": "sum by (service) (rate(http_requests_total{status=~\"5..\"}[5m]))",
-     "legendFormat": "{{service}}"
+     "legendFormat": "{{service}}",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "victoriametrics"
+     }
     }
    ],
    "fieldConfig": {
     "defaults": {
-     "unit": "reqps"
+     "unit": "reqps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never"
+     },
+     "min": 0
     },
     "overrides": []
    },
    "options": {
     "legend": {
-     "displayMode": "list",
-     "placement": "bottom"
+     "displayMode": "table",
+     "placement": "right",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
     }
+   },
+   "id": 3,
+   "gridPos": {
+    "x": 12,
+    "y": 4,
+    "w": 12,
+    "h": 8
    }
   },
   {
-   "id": 4,
    "type": "timeseries",
    "title": "Slowest 5% of requests (p95)",
+   "description": "",
    "datasource": {
     "type": "prometheus",
     "uid": "victoriametrics"
-   },
-   "gridPos": {
-    "x": 0,
-    "y": 12,
-    "w": 12,
-    "h": 8
    },
    "targets": [
     {
      "refId": "A",
      "expr": "histogram_quantile(0.95, sum by (service, le) (rate(http_request_duration_seconds_bucket[5m])))",
-     "legendFormat": "{{service}}"
+     "legendFormat": "{{service}}",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "victoriametrics"
+     }
     }
    ],
    "fieldConfig": {
     "defaults": {
-     "unit": "s"
+     "unit": "s",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never"
+     },
+     "min": 0
     },
     "overrides": []
    },
    "options": {
     "legend": {
-     "displayMode": "list",
-     "placement": "bottom"
+     "displayMode": "table",
+     "placement": "right",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
     }
-   }
-  },
-  {
-   "id": 5,
-   "type": "timeseries",
-   "title": "Server memory and disk",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "victoriametrics"
    },
+   "id": 4,
    "gridPos": {
-    "x": 12,
+    "x": 0,
     "y": 12,
     "w": 12,
     "h": 8
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Server memory and disk free",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "victoriametrics"
    },
    "targets": [
     {
      "refId": "A",
      "expr": "node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes",
-     "legendFormat": "memory available"
+     "legendFormat": "memory available",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "victoriametrics"
+     }
     },
     {
      "refId": "B",
-     "expr": "node_filesystem_avail_bytes{mountpoint=\"/host\"} / node_filesystem_size_bytes{mountpoint=\"/host\"}",
-     "legendFormat": "disk free"
+     "expr": "node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"}",
+     "legendFormat": "disk free",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "victoriametrics"
+     }
     }
    ],
    "fieldConfig": {
     "defaults": {
-     "unit": "percentunit"
+     "unit": "percentunit",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never"
+     },
+     "min": 0
     },
     "overrides": []
    },
    "options": {
     "legend": {
-     "displayMode": "list",
-     "placement": "bottom"
+     "displayMode": "table",
+     "placement": "right",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
     }
+   },
+   "id": 5,
+   "gridPos": {
+    "x": 12,
+    "y": 12,
+    "w": 12,
+    "h": 8
    }
   },
   {
-   "id": 6,
    "type": "timeseries",
    "title": "Memory per container",
+   "description": "",
    "datasource": {
     "type": "prometheus",
     "uid": "victoriametrics"
-   },
-   "gridPos": {
-    "x": 0,
-    "y": 20,
-    "w": 12,
-    "h": 8
    },
    "targets": [
     {
      "refId": "A",
      "expr": "sum by (name) (container_memory_working_set_bytes{name!=\"\"})",
-     "legendFormat": "{{name}}"
+     "legendFormat": "{{name}}",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "victoriametrics"
+     }
     }
    ],
    "fieldConfig": {
     "defaults": {
-     "unit": "bytes"
+     "unit": "bytes",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never"
+     },
+     "min": 0
     },
     "overrides": []
    },
    "options": {
     "legend": {
-     "displayMode": "list",
-     "placement": "bottom"
+     "displayMode": "table",
+     "placement": "right",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
     }
-   }
-  },
-  {
-   "id": 7,
-   "type": "timeseries",
-   "title": "CPU per container",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "victoriametrics"
    },
+   "id": 6,
    "gridPos": {
-    "x": 12,
+    "x": 0,
     "y": 20,
     "w": 12,
     "h": 8
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "CPU per container (1 = one core)",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "victoriametrics"
    },
    "targets": [
     {
      "refId": "A",
      "expr": "sum by (name) (rate(container_cpu_usage_seconds_total{name!=\"\"}[5m]))",
-     "legendFormat": "{{name}}"
+     "legendFormat": "{{name}}",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "victoriametrics"
+     }
     }
    ],
    "fieldConfig": {
     "defaults": {
-     "unit": "percentunit"
+     "unit": "short",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never"
+     },
+     "min": 0
     },
     "overrides": []
    },
    "options": {
     "legend": {
-     "displayMode": "list",
-     "placement": "bottom"
+     "displayMode": "table",
+     "placement": "right",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
     }
+   },
+   "id": 7,
+   "gridPos": {
+    "x": 12,
+    "y": 20,
+    "w": 12,
+    "h": 8
    }
   },
   {
-   "id": 8,
    "type": "alertlist",
    "title": "Firing alerts",
-   "gridPos": {
-    "x": 0,
-    "y": 28,
-    "w": 8,
-    "h": 10
-   },
    "options": {
-    "alertListOptions": {},
     "stateFilter": {
      "firing": true,
      "pending": true
     },
     "maxItems": 20,
     "sortOrder": 1,
-    "dashboardAlerts": false,
-    "alertName": "",
-    "datasource": "Alertmanager"
+    "datasource": "Alertmanager",
+    "alertListOptions": {}
+   },
+   "id": 8,
+   "gridPos": {
+    "x": 0,
+    "y": 28,
+    "w": 8,
+    "h": 10
    }
   },
   {
-   "id": 9,
    "type": "logs",
    "title": "Recent errors in the platform logs",
+   "description": "",
    "datasource": {
     "type": "loki",
     "uid": "loki"
    },
-   "gridPos": {
-    "x": 8,
-    "y": 28,
-    "w": 16,
-    "h": 10
-   },
    "targets": [
     {
      "refId": "A",
-     "expr": "{host=~\".+\"} |~ \"(?i)\\\"level\\\": ?\\\"(error|critical)\\\"|Traceback\""
+     "expr": "{host=~\".+\"} |~ \"(?i)\\\"level\\\": ?\\\"(error|critical)\\\"|Traceback|level=error\"",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     }
     }
    ],
    "options": {
     "showTime": true,
     "wrapLogMessage": true,
-    "sortOrder": "Descending"
+    "sortOrder": "Descending",
+    "enableLogDetails": true,
+    "prettifyLogMessage": false,
+    "dedupStrategy": "none"
+   },
+   "id": 9,
+   "gridPos": {
+    "x": 8,
+    "y": 28,
+    "w": 16,
+    "h": 10
    }
   }
  ],
- "templating": {
-  "list": []
- },
- "annotations": {
-  "list": []
- },
- "editable": false
+ "links": [
+  {
+   "title": "Service detail",
+   "type": "link",
+   "url": "/d/service-detail",
+   "targetBlank": false
+  },
+  {
+   "title": "Server",
+   "type": "link",
+   "url": "/d/server",
+   "targetBlank": false
+  },
+  {
+   "title": "Postgres and Redis",
+   "type": "link",
+   "url": "/d/datastores",
+   "targetBlank": false
+  },
+  {
+   "title": "Security",
+   "type": "link",
+   "url": "/d/security",
+   "targetBlank": false
+  },
+  {
+   "title": "Logs",
+   "type": "link",
+   "url": "/d/logs",
+   "targetBlank": false
+  }
+ ]
 }

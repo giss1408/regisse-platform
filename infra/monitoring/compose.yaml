@@ -37,7 +37,7 @@ services:
     <<: *hardened
     image: quay.io/prometheuscommunity/postgres-exporter:v0.17.1@sha256:38606faa38c54787525fb0ff2fd6b41b4cfb75d455c1df294927c5f611699b17
     environment:
-      DATA_SOURCE_NAME: postgresql://monitor:${MONITOR_DB_PASSWORD:?run scripts/make-monitoring.sh}@postgres:5432/postgres?sslmode=disable
+      DATA_SOURCE_NAME: postgresql://monitor:${MONITOR_DB_PASSWORD:?run scripts/make-monitoring.sh}@postgres:5432/postgres?sslmode=require   # pg_hba.conf accepts network connections only over TLS
     read_only: true
     mem_limit: 64m
 
