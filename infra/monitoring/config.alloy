@@ -49,6 +49,15 @@ prometheus.scrape "scolaris" {
   forward_to      = [prometheus.remote_write.cloud.receiver]
 }
 
+// eventAfrik (FastAPI, kit adapter): same shape as scolaris; its token is EVA_METRICS_TOKEN in eventAfrik's .env.platform.
+prometheus.scrape "eventafrik" {
+  targets         = [{ __address__ = "eventafrik-web:8000", job = "eventafrik" }]
+  metrics_path    = "/metrics"
+  bearer_token    = sys.env("EVENTAFRIK_METRICS_TOKEN")
+  scrape_interval = "30s"
+  forward_to      = [prometheus.remote_write.cloud.receiver]
+}
+
 prometheus.scrape "postgres" {
   targets    = [{ __address__ = "postgres-exporter:9187", job = "postgres" }]
   forward_to = [prometheus.remote_write.cloud.receiver]
