@@ -79,7 +79,8 @@ prometheus.relabel "drop_noise" {
   forward_to = [prometheus.remote_write.local.receiver]
   rule {
     source_labels = ["__name__"]
-    regex         = "container_(cpu_usage_seconds_total|memory_working_set_bytes|oom_events_total|last_seen|fs_usage_bytes|network_(receive|transmit)_bytes_total)"
+    // `up` stays so ScrapeTargetDown also covers cAdvisor
+    regex         = "up|container_(cpu_usage_seconds_total|memory_working_set_bytes|oom_events_total|last_seen|fs_usage_bytes|network_(receive|transmit)_bytes_total)"
     action        = "keep"
   }
 }
