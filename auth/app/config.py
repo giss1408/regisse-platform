@@ -12,9 +12,11 @@ from regisse_kit.db_url import to_asyncpg_url
 # `totp_roles`: roles that must present an authenticator code at login.
 DEFAULT_PRODUCTS: dict = {
     "auth": {
-        "apps": {"admin": ["super_admin", "admin"]},
+        # `support` runs the relay from a phone and little else (docs/ROLES.md); it is not in current_admin, so no roles or staff.
+        "apps": {"admin": ["super_admin", "admin", "support"]},
         "self_register": None,
-        "totp_roles": ["super_admin", "admin"],
+        "totp_roles": ["super_admin", "admin", "support"],
+        "admin_roles": ["super_admin", "admin", "support"],
     },
     "flariane": {
         "apps": {"customer": ["customer"], "admin": ["super_admin", "operator", "viewer", "pickup"]},

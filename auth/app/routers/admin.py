@@ -10,7 +10,7 @@ from app.audit import audit, client_ip
 from app.config import get_settings
 from app.db import get_session
 from regisse_kit.observability import security_event
-from app.deps import current_relay_admin, require_fresh, Principal, current_admin, current_super_admin
+from app.deps import current_full_relay_admin, current_relay_admin, require_fresh, Principal, current_admin, current_super_admin
 from app.errors import BadRequest, Conflict, Forbidden, NotFound
 from app.models import Membership, RelayRequest, User
 from app.services import accounts
@@ -18,7 +18,7 @@ from app.tokens import utcnow
 
 router = APIRouter(prefix="/v1/admin")
 
-STAFF_ROLES = {"super_admin", "admin"}
+STAFF_ROLES = {"super_admin", "admin", "support"}
 
 
 class QueueItem(BaseModel):
@@ -121,7 +121,7 @@ class EnableIn(BaseModel):
 
 
 @router.get("/frozen-users")
-async def frozen_users(admin: Principal = Depends(current_relay_admin), db: AsyncSession = Depends(get_session)) -> list[dict]:
+async def frozen_users(admin: Principal = Depends(current_full_relay_admin), db: AsyncSession = Depends(get_session)) -> list[dict]:
     """Accounts that are switched off (frozen after "this wasn't me", or disabled by an admin) and can still be given back: erased accounts
     (no number any more) are not listed. For each, why and when, from the audit trail."""
     from app.models import AuditLog, Membership
@@ -154,7 +154,7 @@ async def _scoped_change(db: AsyncSession, change_id: int, admin: Principal):
 
 
 @router.get("/phone-changes")
-async def phone_changes(status: Literal["open", "scheduled", "requested", "all"] = "open", admin: Principal = Depends(current_relay_admin), db: AsyncSession = Depends(get_session)) -> list[dict]:
+async def phone_changes(status: Literal["open", "scheduled", "requested", "all"] = "open", admin: Principal = Depends(current_full_relay_admin), db: AsyncSession = Depends(get_session)) -> list[dict]:
     """Number changes to follow: `open` = waiting for the code or for their delay, or done with a notice still to send. For each, the relay
     messages that can still be sent (`relays`: code to the NEW number, warning / notice to the OLD number)."""
     from app.models import PhoneChange
@@ -182,7 +182,7 @@ async def phone_changes(status: Literal["open", "scheduled", "requested", "all"]
 
 
 @router.post("/phone-changes/{change_id}/activate-now")
-async def phone_change_activate_now(change_id: int, data: ActivateNowIn, request: Request, admin: Principal = Depends(current_relay_admin), db: AsyncSession = Depends(get_session)) -> dict:
+async def phone_change_activate_now(change_id: int, data: ActivateNowIn, request: Request, admin: Principal = Depends(current_full_relay_admin), db: AsyncSession = Depends(get_session)) -> dict:
     """After calling the person on the number she was using: the scheduled change takes effect now. A written note is required and kept in the audit."""
     require_fresh(admin)  # password + a recent authenticator code, again: this changes who owns an account
     await _scoped_change(db, change_id, admin)
@@ -192,7 +192,7 @@ async def phone_change_activate_now(change_id: int, data: ActivateNowIn, request
 
 
 @router.post("/phone-changes/{change_id}/not-me")
-async def phone_change_not_me(change_id: int, request: Request, admin: Principal = Depends(current_relay_admin), db: AsyncSession = Depends(get_session)) -> dict:
+async def phone_change_not_me(change_id: int, request: Request, admin: Principal = Depends(current_full_relay_admin), db: AsyncSession = Depends(get_session)) -> dict:
     """"This wasn't me" on a number change (reported by WhatsApp reply or a call): cancels a pending request or puts a confirmed change back,
     freezes the account and ends its sessions. Re-enable it (`/users/{id}/enable`) after calling the person."""
     require_fresh(admin)
@@ -222,7 +222,7 @@ async def disable_user(user_id: uuid.UUID, request: Request, data: EnableIn | No
 
 
 @router.post("/users/{user_id}/enable", status_code=204)
-async def enable_user(user_id: uuid.UUID, request: Request, data: EnableIn | None = None, admin: Principal = Depends(current_relay_admin), db: AsyncSession = Depends(get_session)) -> None:
+async def enable_user(user_id: uuid.UUID, request: Request, data: EnableIn | None = None, admin: Principal = Depends(current_full_relay_admin), db: AsyncSession = Depends(get_session)) -> None:
     """Gives a frozen or disabled account back (after calling the person). A product's own admin needs a recent proof and a written note
     (10+ characters, kept in the audit); an erased account (no number left) cannot be re-enabled."""
     user = await _user(db, user_id)

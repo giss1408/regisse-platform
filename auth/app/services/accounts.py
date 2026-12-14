@@ -28,7 +28,7 @@ from app.tokens import utcnow
 
 # A hash to check against when the phone is unknown, so response time does not reveal which numbers have accounts.
 _DUMMY_HASH = hash_password("dummy-password-for-timing")
-PRIVILEGED_ROLES = {"super_admin", "admin", "operator", "viewer", "pickup", "agent", "platform_admin"}
+PRIVILEGED_ROLES = {"super_admin", "admin", "operator", "viewer", "pickup", "agent", "platform_admin", "support"}
 CONSENT_VERSION = "2026-11"
 
 

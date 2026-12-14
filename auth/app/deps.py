@@ -66,6 +66,17 @@ async def current_relay_admin(p: Principal = Depends(current_principal), db: Asy
     return replace(p, scope=None if p.product == "auth" else p.product)
 
 
+async def current_full_relay_admin(p: Principal = Depends(current_relay_admin)) -> Principal:
+    """A relay admin who may also give accounts back and review number changes: not `support` (the phone inbox)."""
+    if is_support(p):
+        raise Forbidden("admin_only")
+    return p
+
+
+def is_support(p: Principal) -> bool:
+    return p.product == "auth" and p.role == "support"
+
+
 def require_fresh(p: Principal, seconds: int = 300) -> None:
     """A sensitive action wants a recent proof (the step-up endpoint renews it): password and, for admins, the authenticator code."""
     if tokens.utcnow().replace(tzinfo=timezone.utc).timestamp() - p.auth_time > seconds:

@@ -292,7 +292,7 @@ def main() -> None:
     a = sub.add_parser("create-admin")
     a.add_argument("--phone", required=True)
     a.add_argument("--name", required=True)
-    a.add_argument("--role", choices=["super_admin", "admin"], default="super_admin")
+    a.add_argument("--role", choices=["super_admin", "admin", "support"], default="super_admin")
     sub.add_parser("rotate-key")
     rk = sub.add_parser("rotate-data-keys", help="move encrypted fields and lookup hashes to the current key of the ring (dry run without --apply)")
     rk.add_argument("--apply", action="store_true")

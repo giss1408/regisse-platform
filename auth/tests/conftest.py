@@ -4,6 +4,7 @@ import re
 import time
 import uuid
 from collections.abc import AsyncIterator
+from datetime import timedelta
 from urllib.parse import parse_qs, urlsplit
 
 os.environ.update(
@@ -79,14 +80,14 @@ async def make_user(phone: str, *, role: str | None = None, product: str = "flar
         return u
 
 
-async def admin_headers(role: str = "admin", phone: str = "0700000001") -> dict:
+async def admin_headers(role: str = "admin", phone: str = "0700000001", *, age_s: int = 0, must_change: bool = False) -> dict:
     """A back-office session as a signed-in admin would hold it (password + authenticator code), without going through
     the TOTP login (whose replay protection allows one code per 30 s step)."""
     u = await make_user(phone, role=role, product="auth", totp=pyotp.random_base32(), name="Admin")
     async with SessionLocal() as db:
         tok = await tokens.issue_access_token(db, sub=u.id, phone_key="tel:" + accounts.normalize_phone(phone), product="auth", app="admin", role=role,
-                                              roles=[role], amr=["pwd", "totp"], auth_time=tokens.utcnow(), sid=uuid.uuid4().hex,
-                                              must_change_password=False, ttl=__import__("datetime").timedelta(minutes=10))
+                                              roles=[role], amr=["pwd", "totp"], auth_time=tokens.utcnow() - timedelta(seconds=age_s), sid=uuid.uuid4().hex,
+                                              must_change_password=must_change, ttl=timedelta(minutes=10))
         await db.commit()
     return {"Authorization": f"Bearer {tok}"}
 
