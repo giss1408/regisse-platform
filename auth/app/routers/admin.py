@@ -67,6 +67,8 @@ async def relay_send(request_id: int, request: Request, admin: Principal = Depen
         user = await db.get(User, req.user_id)
         if user is not None and not user.password_hash:
             require_fresh(admin)  # whoever holds the code also chooses the password of this enrolled account
+    if is_support(admin) and req.status == "sent":
+        require_fresh(admin)  # sending again cancels the code the person may be typing
     url = await accounts.relay_send(db, req, admin.user_id, client_ip(request))
     security_event("auth", "relay_sent")
     await db.commit()
@@ -75,7 +77,10 @@ async def relay_send(request_id: int, request: Request, admin: Principal = Depen
 
 @router.post("/relay/{request_id}/reject", status_code=204)
 async def relay_reject(request_id: int, request: Request, admin: Principal = Depends(current_relay_admin), db: AsyncSession = Depends(get_session)) -> None:
-    await accounts.relay_reject(db, await _req(db, request_id, admin), admin.user_id, client_ip(request))
+    req = await _req(db, request_id, admin)
+    if is_support(admin):
+        require_fresh(admin)  # releases the number: a stolen phone session must not do this quietly
+    await accounts.relay_reject(db, req, admin.user_id, client_ip(request))
     await db.commit()
 
 

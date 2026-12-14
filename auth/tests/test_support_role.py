@@ -146,3 +146,29 @@ async def test_admin_behaviour_is_unchanged(client):
     person = await make_user("0701020304", role="customer")
     admin = await admin_headers("admin", "0700000001", age_s=600, must_change=True)
     assert (await client.post(f"/v1/admin/users/{person.id}/disable", headers=admin)).status_code == 204
+
+
+async def test_rejecting_needs_a_fresh_code_from_support(client):
+    req = await pending("0701020304", password=True)
+    stale = await client.post(f"/v1/admin/relay/{req}/reject", headers=await support_headers(age_s=600))
+    assert stale.status_code == 403 and stale.json()["detail"] == "step_up_required"
+    fresh = await admin_headers("support", "0700000008")
+    assert (await client.post(f"/v1/admin/relay/{req}/reject", headers=fresh)).status_code == 204
+
+
+async def test_sending_a_code_again_needs_a_fresh_code_from_support(client):
+    req = await pending("0701020304", password=True)
+    stale = await support_headers(age_s=600)
+    assert (await client.post(f"/v1/admin/relay/{req}/send", headers=stale)).status_code == 200
+    again = await client.post(f"/v1/admin/relay/{req}/send", headers=stale)
+    assert again.status_code == 403 and again.json()["detail"] == "step_up_required"
+    fresh = await admin_headers("support", "0700000008")
+    assert (await client.post(f"/v1/admin/relay/{req}/send", headers=fresh)).status_code == 200
+
+
+async def test_admin_rejects_and_sends_again_without_a_fresh_code(client):
+    req = await pending("0701020304", password=True)
+    admin = await admin_headers("admin", "0700000001", age_s=600)
+    for _ in range(2):
+        assert (await client.post(f"/v1/admin/relay/{req}/send", headers=admin)).status_code == 200
+    assert (await client.post(f"/v1/admin/relay/{req}/reject", headers=admin)).status_code == 204

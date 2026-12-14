@@ -4,7 +4,9 @@ All three sign in to the `admin` app with a password and an authenticator code.
 
 | Action | `super_admin` | `admin` | `support` |
 |---|---|---|---|
-| Read the WhatsApp queue (all products), send, reject | yes | yes | yes |
+| Read the WhatsApp queue (all products), send | yes | yes | yes |
+| Send a code a second time | yes | yes | fresh code |
+| Reject a request | yes | yes | fresh code |
 | Send a password reset | fresh code | fresh code | fresh code |
 | Send an activation to an account that has no password yet | yes | yes | fresh code |
 | Find a person | yes | yes | yes |
