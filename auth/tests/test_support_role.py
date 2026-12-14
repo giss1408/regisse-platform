@@ -5,7 +5,7 @@ import pytest
 from sqlalchemy import select
 
 from app.db import SessionLocal
-from app.models import RelayRequest
+from app.models import AuditLog, RelayRequest, User
 from tests.conftest import PASSWORD, admin_headers, make_user
 
 
@@ -89,3 +89,60 @@ async def test_support_password_is_never_reset_through_the_relay(client):
     assert r.status_code == 202
     async with SessionLocal() as db:
         assert (await db.scalars(select(RelayRequest))).all() == []
+
+
+async def test_disable_by_support_needs_a_fresh_code_and_a_note(client):
+    person = await make_user("0701020304", role="customer")
+    url = f"/v1/admin/users/{person.id}/disable"
+    stale = await client.post(url, json={"note": "stolen phone, called"}, headers=await support_headers(age_s=600))
+    assert stale.status_code == 403 and stale.json()["detail"] == "step_up_required"
+    support = await admin_headers("support", "0700000008")
+    for body in (None, {"note": "short"}, {"note": "          "}):
+        r = await client.post(url, json=body, headers=support)
+        assert r.status_code == 400 and r.json()["detail"] == "note_required", body
+    assert (await client.post(url, json={"note": "stolen phone"}, headers=support)).status_code == 204
+    async with SessionLocal() as db:
+        assert (await db.get(User, person.id)).status == "disabled"
+        row = await db.scalar(select(AuditLog).where(AuditLog.action == "user.disabled"))
+        assert "stolen phone" in str(row.detail)
+
+
+@pytest.mark.parametrize("product,role", [("scolaris", "platform_admin"), ("fidelia", "admin")])
+async def test_support_cannot_disable_any_privileged_account(client, product, role):
+    staff = await make_user("0701020304", role=role, product=product)
+    r = await client.post(f"/v1/admin/users/{staff.id}/disable", json={"note": "called and checked"}, headers=await support_headers())
+    assert r.status_code == 403 and r.json()["detail"] == "super_admin_only"
+
+
+async def pending(phone: str, *, password: bool) -> int:
+    """A waiting activation: enrolled by a product (no password) or self-registered (has one)."""
+    user = await make_user(phone, role="director", product="scolaris", status="pending_activation")
+    async with SessionLocal() as db:
+        if not password:
+            (await db.get(User, user.id)).password_hash = None
+        req = RelayRequest(user_id=user.id, product="scolaris", purpose="activation")
+        db.add(req)
+        await db.commit()
+        return req.id
+
+
+async def test_activating_an_account_without_password_needs_a_fresh_code(client):
+    enrolled = await pending("0701020304", password=False)
+    r = await client.post(f"/v1/admin/relay/{enrolled}/send", headers=await support_headers(age_s=600))
+    assert r.status_code == 403 and r.json()["detail"] == "step_up_required"
+    fresh = await admin_headers("support", "0700000008")
+    assert (await client.post(f"/v1/admin/relay/{enrolled}/send", headers=fresh)).status_code == 200
+    registered = await pending("0705060708", password=True)
+    stale = await admin_headers("support", "0700000007", age_s=600)
+    assert (await client.post(f"/v1/admin/relay/{registered}/send", headers=stale)).status_code == 200
+
+
+async def test_support_with_a_temporary_password_cannot_use_admin_routes(client):
+    r = await client.get("/v1/admin/relay-queue", headers=await support_headers(must_change=True))
+    assert r.status_code == 403 and r.json()["detail"] == "password_change_required"
+
+
+async def test_admin_behaviour_is_unchanged(client):
+    person = await make_user("0701020304", role="customer")
+    admin = await admin_headers("admin", "0700000001", age_s=600, must_change=True)
+    assert (await client.post(f"/v1/admin/users/{person.id}/disable", headers=admin)).status_code == 204

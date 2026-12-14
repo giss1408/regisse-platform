@@ -10,7 +10,7 @@ from app.audit import audit, client_ip
 from app.config import get_settings
 from app.db import get_session
 from regisse_kit.observability import security_event
-from app.deps import current_full_relay_admin, current_relay_admin, require_fresh, Principal, current_admin, current_super_admin
+from app.deps import current_full_relay_admin, current_relay_admin, is_support, require_fresh, Principal, current_admin, current_super_admin
 from app.errors import BadRequest, Conflict, Forbidden, NotFound
 from app.models import Membership, RelayRequest, User
 from app.services import accounts
@@ -63,6 +63,10 @@ async def relay_send(request_id: int, request: Request, admin: Principal = Depen
     req = await _req(db, request_id, admin)
     if req.purpose == "password_reset":
         require_fresh(admin)  # a temporary password lets whoever types it into the account: password + a recent authenticator code, again
+    elif req.purpose == "activation" and is_support(admin):
+        user = await db.get(User, req.user_id)
+        if user is not None and not user.password_hash:
+            require_fresh(admin)  # whoever holds the code also chooses the password of this enrolled account
     url = await accounts.relay_send(db, req, admin.user_id, client_ip(request))
     security_event("auth", "relay_sent")
     await db.commit()
@@ -211,7 +215,9 @@ async def disable_user(user_id: uuid.UUID, request: Request, data: EnableIn | No
     if user.id == admin.user_id:
         raise Conflict("cannot_disable_self")
     note = (data.note or "").strip() if data else ""
-    if admin.scope:
+    if is_support(admin) and accounts.is_privileged(user):
+        raise Forbidden("super_admin_only")
+    if admin.scope or is_support(admin):
         require_fresh(admin)
         if len(note) < 10:
             raise BadRequest("note_required")

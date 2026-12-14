@@ -63,6 +63,8 @@ async def current_relay_admin(p: Principal = Depends(current_principal), db: Asy
     user = await db.get(User, p.user_id)
     if user is None or not any(m.product == p.product and m.role == p.role for m in user.memberships):
         raise Forbidden("admin_only")
+    if is_support(p) and p.must_change_password:
+        raise Forbidden("password_change_required")  # a temporary password, handed over in person, runs nothing
     return replace(p, scope=None if p.product == "auth" else p.product)
 
 
