@@ -176,6 +176,9 @@ export async function call(path, { method = 'GET', body } = {}, attempt = { rene
   }
 }
 
+// Picks up a session kept by a reload (the refresh token in sessionStorage). True when there is one.
+export const resume = renew
+
 export async function signOut() {
   const refresh = readRefresh()
   if (refresh) await send('/v1/logout', { body: { refresh_token: refresh } }).catch(() => {})

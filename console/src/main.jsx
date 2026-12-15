@@ -1,3 +1,5 @@
 import { createRoot } from 'react-dom/client'
+import App from './App.jsx'
+import './styles.css'
 
-createRoot(document.getElementById('root')).render(<p>Console de l’équipe</p>)
+createRoot(document.getElementById('root')).render(<App />)
