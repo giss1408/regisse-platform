@@ -16,7 +16,7 @@ class UnusableAnswer implements Exception {
 
 /// A session issued by the service.
 class AuthTokens {
-  const AuthTokens({required this.access, required this.refresh, this.mustChangePassword = false, this.phoneMasked, this.role});
+  const AuthTokens({required this.access, required this.refresh, this.mustChangePassword = false, this.phoneMasked, this.role, this.raw = const {}});
 
   final String access;
   final String refresh;
@@ -30,6 +30,9 @@ class AuthTokens {
   /// The role the session was opened with, when the service says.
   final String? role;
 
+  /// The whole answer, for what an app reads beyond the tokens.
+  final Map<String, Object?> raw;
+
   /// Null when the answer lacks either token.
   static AuthTokens? tryParse(Map<String, Object?> body) {
     final access = body['access_token'];
@@ -41,6 +44,7 @@ class AuthTokens {
       mustChangePassword: body['must_change_password'] == true,
       phoneMasked: body['phone_masked'] as String?,
       role: body['role'] as String?,
+      raw: body,
     );
   }
 }
@@ -74,8 +78,9 @@ class AuthClient {
 
   Future<AuthTokens> refresh(String refreshToken) async => _tokens(await _post('/v1/refresh', {'refresh_token': refreshToken}));
 
-  Future<void> logout(String refreshToken) async {
-    await _post('/v1/logout', {'refresh_token': refreshToken});
+  /// [access] is sent along when the app has it; the service revokes by the refresh token either way.
+  Future<void> logout(String refreshToken, {String? access}) async {
+    await _post('/v1/logout', {'refresh_token': refreshToken}, bearer: access);
   }
 
   /// Creates a pending account: nobody signs in until the WhatsApp code is typed ([activate]).

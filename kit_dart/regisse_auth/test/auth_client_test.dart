@@ -115,4 +115,20 @@ void main() {
   test('a sign-in needs a phone or an email', () {
     expect(() => client.login(password: 'pw'), throwsA(isA<ArgumentError>()));
   });
+
+  test('the whole answer stays available next to the parsed tokens', () async {
+    reply = {'access_token': 'a', 'refresh_token': 'r', 'role': 'parent', 'roles': ['parent'], 'extra': 1};
+    final t = await client.login(phone: '1', password: 'pw');
+    expect(t.raw['roles'], ['parent']);
+    expect(t.raw['extra'], 1);
+    final r = await client.refresh('R');
+    expect(r.raw['role'], 'parent');
+  });
+
+  test('logout may carry the access token, without being a signed-in call', () async {
+    await client.logout('R1', access: 'AT');
+    expect(calls.single.bearer, 'AT');
+    expect(calls.single.signedIn, isFalse);
+    expect(calls.single.body, {'refresh_token': 'R1'});
+  });
 }
