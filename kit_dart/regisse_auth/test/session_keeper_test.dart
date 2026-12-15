@@ -76,4 +76,13 @@ void main() {
     expect(await store.readToken(), isNull);
     expect(await store.readRefreshToken(), isNull);
   });
+
+  test('tokens just issued by a sign-in are stored with the number shown', () async {
+    await keeper.keepTokens(const AuthTokens(access: 'a', refresh: 'r'), username: '07 •• •• 03 04');
+    expect(await store.readToken(), 'a');
+    expect(await store.readRefreshToken(), 'r');
+    expect(await store.readUsername(), '07 •• •• 03 04');
+    await keeper.keepTokens(const AuthTokens(access: 'a2', refresh: 'r2', phoneMasked: 'from service'), username: 'typed');
+    expect(await store.readUsername(), 'from service');
+  });
 }

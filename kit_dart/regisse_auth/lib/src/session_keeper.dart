@@ -29,9 +29,13 @@ class SessionKeeper {
   Future<bool> keep(Map<String, Object?> body, {String? username}) async {
     final tokens = AuthTokens.tryParse(body);
     if (tokens == null) return false;
-    await store.save(token: tokens.access, refreshToken: tokens.refresh, username: tokens.phoneMasked ?? username ?? '');
+    await keepTokens(tokens, username: username);
     return true;
   }
+
+  /// Stores tokens just issued, for example by [AuthClient.login]. The number the service shows wins over [username].
+  Future<void> keepTokens(AuthTokens tokens, {String? username}) =>
+      store.save(token: tokens.access, refreshToken: tokens.refresh, username: tokens.phoneMasked ?? username ?? '');
 
   /// Renews the access token. True when a new one is stored; false when there is nothing to renew with or the service refused (the
   /// session is over). Anything else, such as being offline, is thrown: it never signs anyone out.
