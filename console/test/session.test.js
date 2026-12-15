@@ -97,6 +97,20 @@ describe('step-up', () => {
     expect(fresh(calls)[0].body).toEqual({ password: 'a-password', totp: CODE })
   })
 
+  test('two calls needing step-up at once share one dialog and one step-up', async () => {
+    const { s, calls } = await signedIn('admin', {
+      'POST /v1/admin/x': (_b, bearer) => (bearer === 'access-fresh' ? [200, { done: true }] : [403, { detail: 'step_up_required' }]),
+      'POST /v1/admin/y': (_b, bearer) => (bearer === 'access-fresh' ? [200, { done: true }] : [403, { detail: 'step_up_required' }]),
+      'POST /v1/step-up': () => [200, { access_token: 'access-fresh' }],
+    })
+    const handler = vi.fn(async () => ({ password: 'a-password', totp: CODE }))
+    s.setStepUpHandler(handler)
+    const both = await Promise.all([s.call('/v1/admin/x', { method: 'POST' }), s.call('/v1/admin/y', { method: 'POST' })])
+    expect(both).toEqual([{ done: true }, { done: true }])
+    expect(handler).toHaveBeenCalledTimes(1)
+    expect(fresh(calls)).toHaveLength(1)
+  })
+
   test('a second step_up_required is thrown, not retried', async () => {
     const { s, calls } = await signedIn('admin', {
       'POST /v1/admin/x': () => [403, { detail: 'step_up_required' }],

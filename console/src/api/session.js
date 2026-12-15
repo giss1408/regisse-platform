@@ -17,6 +17,7 @@ const REFRESH_KEY = 'regisse-console-refresh'
 let accessToken = null
 let role = null
 let renewing = null
+let stepping = null
 let pending = null // a temporary-password sign-in, waiting for the new password
 let stepUpHandler = null
 const listeners = new Set()
@@ -145,16 +146,24 @@ export async function changePassword(newPassword) {
   if (!(await renew())) throw new ApiError(401, 'expired')
 }
 
-async function askStepUp() {
+// One step-up at a time: calls that need it together share the dialog and the check (an authenticator code works once).
+function askStepUp() {
   if (!stepUpHandler) throw new ApiError(403, 'step_up_required')
-  let proof
-  try {
-    proof = await stepUpHandler()
-  } catch {
-    throw new ApiError(0, 'step_up_cancelled')
+  if (!stepping) {
+    stepping = (async () => {
+      let proof
+      try {
+        proof = await stepUpHandler()
+      } catch {
+        throw new ApiError(0, 'step_up_cancelled')
+      }
+      const answer = await send('/v1/step-up', { body: { password: proof.password, totp: proof.totp }, bearer: accessToken })
+      accessToken = answer.access_token
+    })().finally(() => {
+      stepping = null
+    })
   }
-  const answer = await send('/v1/step-up', { body: { password: proof.password, totp: proof.totp }, bearer: accessToken })
-  accessToken = answer.access_token
+  return stepping
 }
 
 // An authenticated call to `auth`. A 401 renews the session once and repeats the call once; a 403 `step_up_required` asks for the password
