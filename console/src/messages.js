@@ -37,4 +37,6 @@ export const DONE = {
   disabled: 'Compte désactivé.',
   enabled: 'Compte rendu à la personne.',
   sessions: 'Sessions terminées.',
+  activated: 'Numéro activé.',
+  frozen: 'Le compte est gelé et ses sessions sont terminées.',
 }
