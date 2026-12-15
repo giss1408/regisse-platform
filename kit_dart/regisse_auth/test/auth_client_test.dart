@@ -104,4 +104,15 @@ void main() {
     await client.requestPasswordReset('1');
     expect(calls.every((c) => !c.signedIn), isTrue);
   });
+
+  test('a back-office account signs in by email, with its authenticator code, and the role comes back', () async {
+    reply = {'access_token': 'a', 'refresh_token': 'r', 'role': 'support'};
+    final t = await client.login(email: 'me@example.com', password: 'pw', totp: '123456');
+    expect(calls.single.body, {'email': 'me@example.com', 'password': 'pw', 'product': 'fidelia', 'app': 'merchant', 'totp': '123456'});
+    expect(t.role, 'support');
+  });
+
+  test('a sign-in needs a phone or an email', () {
+    expect(() => client.login(password: 'pw'), throwsA(isA<ArgumentError>()));
+  });
 }

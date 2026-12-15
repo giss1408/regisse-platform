@@ -16,7 +16,7 @@ class UnusableAnswer implements Exception {
 
 /// A session issued by the service.
 class AuthTokens {
-  const AuthTokens({required this.access, required this.refresh, this.mustChangePassword = false, this.phoneMasked});
+  const AuthTokens({required this.access, required this.refresh, this.mustChangePassword = false, this.phoneMasked, this.role});
 
   final String access;
   final String refresh;
@@ -26,6 +26,9 @@ class AuthTokens {
 
   /// The account as the service shows it, when it says.
   final String? phoneMasked;
+
+  /// The role the session was opened with, when the service says.
+  final String? role;
 
   /// Null when the answer lacks either token.
   static AuthTokens? tryParse(Map<String, Object?> body) {
@@ -37,6 +40,7 @@ class AuthTokens {
       refresh: refresh,
       mustChangePassword: body['must_change_password'] == true,
       phoneMasked: body['phone_masked'] as String?,
+      role: body['role'] as String?,
     );
   }
 }
@@ -55,13 +59,18 @@ class AuthClient {
 
   AuthTokens _tokens(Map<String, Object?> body) => AuthTokens.tryParse(body) ?? (throw const UnusableAnswer());
 
-  Future<AuthTokens> login({required String phone, required String password, String? totp}) async => _tokens(await _post('/v1/login', {
-        'phone': phoneDigits(phone),
-        'password': password,
-        'product': product,
-        'app': app,
-        if (totp != null) 'totp': totp,
-      }));
+  /// Signs in with a [phone] (people) or an [email] (back-office accounts), and [totp] for roles that use an authenticator.
+  Future<AuthTokens> login({String? phone, String? email, required String password, String? totp}) async {
+    if (phone == null && email == null) throw ArgumentError('a phone or an email is needed');
+    return _tokens(await _post('/v1/login', {
+      if (phone != null) 'phone': phoneDigits(phone),
+      if (email != null) 'email': email.trim(),
+      'password': password,
+      'product': product,
+      'app': app,
+      if (totp != null) 'totp': totp,
+    }));
+  }
 
   Future<AuthTokens> refresh(String refreshToken) async => _tokens(await _post('/v1/refresh', {'refresh_token': refreshToken}));
 
