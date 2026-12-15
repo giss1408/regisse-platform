@@ -182,3 +182,37 @@ Stage 2 (moving the Fidelia installer screens in) is a separate plan, written af
 - Run `cd console && npm test && npm run lint && npm run build` and `cd auth && make test`. Expected: all green.
 - Search the diff for secrets: `git diff console/design..HEAD | grep -nEi "password=|token=|secret|bearer [a-z0-9]{20,}"`. Expected: no real values (test fixtures only).
 - Not part of this plan, to be done only with the owner's yes: pushing the branch, merging, creating the Render site, setting `AUTH_CORS_ORIGINS` on staging, deploying `auth`.
+
+## Status and next steps
+
+Stage 1 is built and merged into `main` (merge commit `944f8d0`). Auth: 201 tests pass. Console: 86 tests pass. Nothing is deployed. Each step below needs the owner's yes before it is done.
+
+### A. Put stage 1 online
+
+1. Create the Render static site from `console/render.yaml` and set `VITE_AUTH_BASE` to the staging `auth` address.
+2. Set `AUTH_CORS_ORIGINS` on staging to the console's exact origin.
+3. Deploy `auth` to staging with `scripts/deploy.sh auth <commit>`. It backs up, migrates and rolls back if unhealthy.
+4. Sign in on staging with a real `super_admin` and check each action once: find a person, grant and remove a role, switch an account off and back on, end sessions, review a number change. Expected: each works, and a fresh-check prompt opens when `auth` asks for one.
+5. Tighten the Content-Security-Policy `connect-src` in `render.yaml` from `https:` to the `auth` origin.
+
+### B. Close the gaps found in stage 1
+
+- Not yet seen in a browser or run against a real `auth`: step 4 above covers it. Fix what it shows before moving on.
+- `console/src/catalog.js` is a hand copy of the role lists in `auth/app/config.py` and `accounts.py`. Either add an `auth` endpoint that returns the catalog, or add a test that fails when the two differ.
+- `admin` does not see switch-off, give-back, end-sessions or remove-role on staff accounts, because the console cannot tell which staff are outside `auth`. Return a staff flag from `users/search` so `admin` gets the actions the server allows.
+- Staff creation stays in `team-inbox/tool/staff_gui.py`. Decide whether it moves into the console (it needs `super_admin` and a fresh check).
+- The relay queue stays in `team-inbox`. Decide whether it moves in.
+
+### C. Stage 2: the Fidelia installer
+
+Write a separate plan first, from a spec, then build on a new branch.
+
+1. Find out how the installer reaches the Fidelia API from Render today. No CORS setting was found in the platform, so this is unknown.
+2. Add the console origin to the Fidelia API's CORS list.
+3. Move the installer screens into `console/src/sections/fidelia`, one at a time: shops, partner requests, deletions, agents, app errors, users. Each screen keeps its French text and gets a permission row in `permissions.js` and in `ROLES.md`.
+4. Show each section only to roles that cover Fidelia.
+5. Retire the installer only with the owner's agreement, after the console has done its job for a trial period.
+
+### D. Later products
+
+Move the other product admins in one by one after Fidelia: flariane, supermarket, scolaris, eventafrik. Each needs its own spec and plan.
