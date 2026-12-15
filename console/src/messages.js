@@ -29,3 +29,12 @@ const SENTENCES = {
 export function sentence(code, fallback = 'Une erreur est survenue. Réessayez.') {
   return Object.hasOwn(SENTENCES, code) ? SENTENCES[code] : fallback
 }
+
+// What the console says after an action went through.
+export const DONE = {
+  granted: 'Rôle donné.',
+  removed: 'Rôle retiré.',
+  disabled: 'Compte désactivé.',
+  enabled: 'Compte rendu à la personne.',
+  sessions: 'Sessions terminées.',
+}

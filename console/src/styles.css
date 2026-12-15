@@ -67,3 +67,9 @@ th { font-size: 0.85rem; color: var(--muted); font-weight: 600; }
 
 @media (max-width: 480px) { main { padding: 1rem 0.75rem 3rem; } th, td { padding: 0.4rem; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+.row.left { justify-content: flex-start; }
+.row.search { align-items: flex-end; justify-content: flex-start; }
+.row.search .field { flex: 1; min-width: 14rem; }
+ul.roles { list-style: none; padding: 0; margin: 0 0 1rem; }
+ul.roles li { padding: 0.25rem 0; }
+.note { margin-top: 1rem; display: grid; gap: 0.6rem; }
