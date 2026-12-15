@@ -1,0 +1,75 @@
+:root {
+  --ink: #1d2733;
+  --muted: #5b6673;
+  --paper: #f4f6f8;
+  --raised: #ffffff;
+  --line: #d5dbe1;
+  --accent: #1f5fae;
+  --accent-ink: #ffffff;
+  --danger: #a32020;
+  --ok: #1c6b45;
+  --focus: #c25b00;
+  --radius: 6px;
+  --sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.5 var(--sans); }
+h1, h2, h3 { margin: 0 0 0.5rem; font-weight: 600; }
+h1 { font-size: 1.5rem; }
+h2 { font-size: 1.15rem; }
+h3 { font-size: 1rem; }
+a { color: var(--accent); }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.muted { color: var(--muted); }
+.center { text-align: center; padding: 3rem 1rem; }
+.error { color: var(--danger); margin: 0.75rem 0 0; }
+.notice { background: #fff6e0; border: 1px solid #e8d28f; border-radius: var(--radius); padding: 0.5rem 0.75rem; }
+.ok { color: var(--ok); }
+
+.signin { max-width: 26rem; margin: 4rem auto; padding: 0 1rem; }
+.signin form, .dialog { display: grid; gap: 0.9rem; }
+
+.field { display: grid; gap: 0.25rem; }
+.field span { font-weight: 600; font-size: 0.9rem; }
+input, select, textarea {
+  font: inherit; padding: 0.5rem 0.65rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); color: var(--ink); width: 100%;
+}
+button {
+  font: inherit; font-weight: 600; padding: 0.5rem 1rem; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--accent); color: var(--accent-ink); cursor: pointer;
+}
+button:disabled { opacity: 0.5; cursor: default; }
+button.ghost { background: transparent; color: var(--accent); }
+button.danger { background: var(--danger); border-color: var(--danger); }
+.row { display: flex; gap: 0.6rem; justify-content: flex-end; flex-wrap: wrap; }
+
+.shell { min-height: 100vh; }
+.top { display: flex; align-items: center; gap: 1rem; padding: 0.6rem 1rem; background: var(--raised); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.top nav { display: flex; gap: 0.25rem; flex: 1; }
+.top nav a { padding: 0.35rem 0.7rem; border-radius: var(--radius); text-decoration: none; color: var(--ink); }
+.top nav a.active { background: var(--paper); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
+.role { font-size: 0.85rem; }
+main { max-width: 64rem; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
+
+table { width: 100%; border-collapse: collapse; background: var(--raised); border: 1px solid var(--line); border-radius: var(--radius); }
+th, td { text-align: left; padding: 0.5rem 0.7rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 0.85rem; color: var(--muted); font-weight: 600; }
+.card { background: var(--raised); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem; margin-top: 1rem; }
+.tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--line); margin-bottom: 1rem; }
+.tabs button { background: transparent; color: var(--ink); border: 0; border-radius: 0; padding: 0.5rem 0.9rem; }
+.tabs button[aria-selected='true'] { box-shadow: inset 0 -2px 0 var(--accent); }
+.status { font-size: 0.85rem; padding: 0.1rem 0.5rem; border-radius: 99px; background: var(--paper); border: 1px solid var(--line); }
+.status-active { color: var(--ok); }
+.status-disabled, .status-frozen { color: var(--danger); }
+
+.overlay { position: fixed; inset: 0; background: rgba(20, 28, 38, 0.45); display: grid; place-items: center; padding: 1rem; }
+.dialog { background: var(--raised); border-radius: var(--radius); padding: 1.25rem; width: min(26rem, 100%); }
+
+@media (max-width: 480px) { main { padding: 1rem 0.75rem 3rem; } th, td { padding: 0.4rem; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+.row.left { justify-content: flex-start; }
+.row.search { align-items: flex-end; justify-content: flex-start; }
+.row.search .field { flex: 1; min-width: 14rem; }
+ul.roles { list-style: none; padding: 0; margin: 0 0 1rem; }
+ul.roles li { padding: 0.25rem 0; }
+.note { margin-top: 1rem; display: grid; gap: 0.6rem; }

@@ -1,0 +1,35 @@
+# Render Blueprint: regisse-console, the team's back-office console, as a free static site.
+#
+# `auth` must list this site's address in AUTH_CORS_ORIGINS, and the build must know where `auth` is: set VITE_AUTH_BASE below.
+# Sign-in is phone or e-mail, password and authenticator code, at auth (product auth, app admin).
+
+services:
+  - type: web
+    runtime: static
+    name: regisse-console
+    rootDir: console
+    buildCommand: npm ci && npm run lint && npm run build
+    staticPublishPath: ./dist
+    pullRequestPreviewsEnabled: false
+    envVars:
+      - key: NODE_VERSION
+        value: "22.12.0"
+      - key: VITE_AUTH_BASE
+        sync: false
+    headers:
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: X-Robots-Tag
+        value: noindex, nofollow
+      - path: /*
+        name: Referrer-Policy
+        value: no-referrer
+      - path: /*
+        name: Content-Security-Policy
+        # connect-src allows any https origin until the address of `auth` is known: then tighten it to that one origin.
+        value: "default-src 'self'; connect-src 'self' https:; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
