@@ -1,8 +1,11 @@
 import 'phone.dart';
 
-/// How a call reaches the service: path, JSON body, optional bearer token. Returns the JSON object answered. Errors are the app's own:
+/// How a call reaches the service: path, JSON body, and who is calling. Returns the JSON object answered. Errors are the app's own:
 /// whatever it throws passes through untouched, so each app keeps its error types and wording.
-typedef Post = Future<Map<String, Object?>> Function(String path, Map<String, Object?> body, {String? bearer});
+///
+/// [signedIn] marks a call made as the signed-in person. A transport that holds the session itself adds the token; one that is handed
+/// the token finds it in [bearer].
+typedef Post = Future<Map<String, Object?>> Function(String path, Map<String, Object?> body, {String? bearer, bool signedIn});
 
 /// The service sent an answer without the tokens it must carry.
 class UnusableAnswer implements Exception {
@@ -90,21 +93,22 @@ class AuthClient {
   Future<Map<String, Object?>> requestPasswordReset(String phone) =>
       _post('/v1/password/reset-request', {'phone': phoneDigits(phone), 'product': product});
 
-  Future<void> changePassword({required String access, required String current, required String next}) async {
-    await _post('/v1/password/change', {'current_password': current, 'new_password': next}, bearer: access);
+  Future<void> changePassword({String? access, required String current, required String next}) async {
+    await _post('/v1/password/change', {'current_password': current, 'new_password': next}, bearer: access, signedIn: true);
   }
 
   /// A fresh password and, for roles that have one, authenticator code: the answer holds a new access token.
-  Future<Map<String, Object?>> stepUp({required String access, required String password, String? totp}) =>
-      _post('/v1/step-up', {'password': password, if (totp != null) 'totp': totp}, bearer: access);
+  Future<Map<String, Object?>> stepUp({String? access, required String password, String? totp}) =>
+      _post('/v1/step-up', {'password': password, if (totp != null) 'totp': totp}, bearer: access, signedIn: true);
 
   /// Asks for a code on the new number. Returns the masked new number.
-  Future<String> requestPhoneChange({required String access, required String newPhone, required String password}) async {
-    final body = await _post('/v1/me/phone/request', {'new_phone': phoneDigits(newPhone), 'current_password': password}, bearer: access);
+  Future<String> requestPhoneChange({String? access, required String newPhone, required String password}) async {
+    final body = await _post('/v1/me/phone/request', {'new_phone': phoneDigits(newPhone), 'current_password': password},
+        bearer: access, signedIn: true);
     return body['new_phone_masked'] as String? ?? newPhone;
   }
 
   /// Confirms with the code sent to the new number. The answer says `scheduled` (with `effective_at`) or `done` (with `phone_masked`).
-  Future<Map<String, Object?>> confirmPhoneChange({required String access, required String code}) =>
-      _post('/v1/me/phone/confirm', {'code': code.replaceAll(RegExp(r'\s+'), '')}, bearer: access);
+  Future<Map<String, Object?>> confirmPhoneChange({String? access, required String code}) =>
+      _post('/v1/me/phone/confirm', {'code': code.replaceAll(RegExp(r'\s+'), '')}, bearer: access, signedIn: true);
 }

@@ -20,7 +20,7 @@ void main() {
     failWith = null;
     reply = {'access_token': 'new-a', 'refresh_token': 'new-r', 'phone_masked': '07 •• •• 03 04'};
     keeper = SessionKeeper(
-      auth: AuthClient((path, body, {bearer}) async {
+      auth: AuthClient((path, body, {bearer, signedIn = false}) async {
         posts.add(path);
         await Future<void>.delayed(const Duration(milliseconds: 5));
         if (failWith != null) throw failWith!;

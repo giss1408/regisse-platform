@@ -2,10 +2,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:regisse_auth/regisse_auth.dart';
 
 class Call {
-  Call(this.path, this.body, this.bearer);
+  Call(this.path, this.body, this.bearer, this.signedIn);
   final String path;
   final Map<String, Object?> body;
   final String? bearer;
+  final bool signedIn;
 }
 
 void main() {
@@ -17,8 +18,8 @@ void main() {
     calls = [];
     reply = {'access_token': 'a', 'refresh_token': 'r'};
     client = AuthClient(
-      (path, body, {bearer}) async {
-        calls.add(Call(path, body, bearer));
+      (path, body, {bearer, signedIn = false}) async {
+        calls.add(Call(path, body, bearer, signedIn));
         return reply;
       },
       product: 'fidelia',
@@ -87,5 +88,20 @@ void main() {
     expect(calls.last.path, '/v1/me/phone/confirm');
     expect(calls.last.body, {'code': '1234'});
     expect(done['status'], 'done');
+  });
+
+  test('a transport that holds the token itself can leave it out: the call is marked as the signed-in person', () async {
+    await client.changePassword(current: 'old', next: 'new');
+    await client.stepUp(password: 'p');
+    await client.requestPhoneChange(newPhone: '05 00 00 00 11', password: 'pw');
+    await client.confirmPhoneChange(code: '1234');
+    expect(calls.every((c) => c.signedIn && c.bearer == null), isTrue);
+  });
+
+  test('calls made before signing in are not marked as signed in', () async {
+    await client.login(phone: '1', password: 'pw');
+    await client.refresh('R');
+    await client.requestPasswordReset('1');
+    expect(calls.every((c) => !c.signedIn), isTrue);
   });
 }
