@@ -1,4 +1,3 @@
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:regisse_auth/regisse_auth.dart';
 
@@ -14,8 +13,7 @@ void main() {
   late SessionKeeper keeper;
 
   setUp(() {
-    FlutterSecureStorage.setMockInitialValues({});
-    store = TokenStore();
+    store = TokenStore(MemoryKeyValueStore());
     posts = [];
     failWith = null;
     reply = {'access_token': 'new-a', 'refresh_token': 'new-r', 'phone_masked': '07 •• •• 03 04'};
