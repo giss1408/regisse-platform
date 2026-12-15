@@ -81,6 +81,8 @@ class Settings(BaseSettings):
     trusted_proxy_hops: int = 0
     # Bearer token for GET /metrics (Prometheus/Alloy agent on infra_net). Empty = no /metrics endpoint. Never route it through Caddy.
     metrics_token: str = ""
+    # Exact origins (comma-separated) of browser consoles allowed to call this service, e.g. "https://console.example.test". Empty = none.
+    cors_origins: str = ""
 
     # base64, 32 bytes each
     field_encryption_key: str
@@ -118,6 +120,10 @@ class Settings(BaseSettings):
     reset_request_limit: str = "3/hour"
     # Security delay between the confirmed code and a number change taking effect (the old number is warned meanwhile). 0 = immediate.
     phone_change_delay_hours: int = 24
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 
     @field_validator("database_url")
     @classmethod
