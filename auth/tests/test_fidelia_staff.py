@@ -44,3 +44,34 @@ async def test_a_fidelia_customer_gains_the_role_and_keeps_her_password(client):
 async def test_another_products_key_cannot_remove_a_fidelia_staff_member(client):
     uid = (await enrol(client, "0703030303", "cashier")).json()["user_id"]
     assert (await client.delete(f"/v1/service/staff/{uid}", headers={"X-Service-Key": "svc-supermarket-key"})).status_code == 404
+
+
+async def test_a_removed_cashier_can_be_hired_again_and_keeps_her_password(client):
+    await make_user("0704040404", role="cashier", product="fidelia")
+    uid = (await enrol(client, "0704040404", "cashier")).json()["user_id"]
+    assert (await client.delete(f"/v1/service/staff/{uid}", headers=FID)).json() == {"result": "disabled"}
+    again = await enrol(client, "0704040404", "cashier")
+    assert again.status_code == 201 and again.json()["existing"] is True
+    login = await client.post("/v1/login", json={"phone": "0704040404", "password": PASSWORD, "product": "fidelia", "app": "merchant"})
+    assert login.status_code == 200 and login.json()["role"] == "cashier"
+
+
+async def test_a_person_enrolled_twice_before_she_activates_is_not_refused(client):
+    first = await enrol(client, "0705050505", "merchant")
+    second = await enrol(client, "0705050505", "cashier")
+    assert first.status_code == 201 and second.status_code == 201
+    assert second.json()["user_id"] == first.json()["user_id"] and second.json()["existing"] is True
+
+
+async def test_removing_one_role_leaves_the_others(client):
+    await make_user("0706060606", role="merchant", product="fidelia")
+    uid = (await enrol(client, "0706060606", "cashier")).json()["user_id"]
+    r = await client.delete(f"/v1/service/staff/{uid}", params={"role": "cashier"}, headers=FID)
+    assert r.json() == {"result": "role_removed"}
+    login = await client.post("/v1/login", json={"phone": "0706060606", "password": PASSWORD, "product": "fidelia", "app": "merchant"})
+    assert login.status_code == 200 and login.json()["role"] == "merchant"
+
+
+async def test_an_account_blocked_by_the_team_is_not_brought_back_by_an_enrolment(client):
+    await make_user("0707070707", role="merchant", product="fidelia", status="disabled")
+    assert (await enrol(client, "0707070707", "cashier")).status_code == 409

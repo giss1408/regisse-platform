@@ -698,8 +698,17 @@ async def service_create_staff(db: AsyncSession, product: str, *, raw_phone: str
     phone = normalize_phone(raw_phone)
     existing = await user_by_phone(db, phone, lock=True)
     if existing is not None:
+        # Someone the product took all access away from is switched off with nothing left (`service_remove_staff`): hiring her again brings her
+        # back, with the password she already chose. A blocked account keeps its memberships, so it stays refused.
+        rehire = allow_existing and existing.status == "disabled" and not existing.memberships
+        if rehire:
+            existing.status = "active" if existing.password_hash else "pending_activation"
+            if existing.status == "pending_activation":
+                db.add(RelayRequest(user_id=existing.id, product=product, purpose="activation"))
         mine = [m for m in existing.memberships if m.product == product]
-        if not allow_existing or existing.status != "active" or not mine or any(m.role in PRIVILEGED_ROLES for m in existing.memberships):
+        # Enrolled twice before she activated (a shop owner who is also hired as a cashier): the same pending account gains the role.
+        usable = existing.status in ("active", "pending_activation") or rehire
+        if not allow_existing or not usable or (not mine and not rehire) or any(m.role in PRIVILEGED_ROLES for m in existing.memberships):
             raise Conflict("phone_taken")
         if not any(m.role == role for m in mine):
             db.add(Membership(user_id=existing.id, product=product, role=role))
@@ -727,10 +736,13 @@ async def _service_staff_user(db: AsyncSession, product: str, user_id: uuid.UUID
     return user
 
 
-async def service_remove_staff(db: AsyncSession, product: str, user_id: uuid.UUID, ip: str | None) -> str:
-    """Takes the product's staff role(s) away and ends her sessions; an account left with no access at all is switched off."""
+async def service_remove_staff(db: AsyncSession, product: str, user_id: uuid.UUID, ip: str | None, role: str | None = None) -> str:
+    """Takes the product's staff role away (only `role` when given, else all of them) and ends her sessions; an account left with no access at
+    all is switched off."""
+    if role is not None and role not in _service_roles(product):
+        raise BadRequest("role_not_allowed")
     user = await _service_staff_user(db, product, user_id)
-    for m in [m for m in user.memberships if m.product == product and m.role in _service_roles(product)]:
+    for m in [m for m in user.memberships if m.product == product and m.role in _service_roles(product) and role in (None, m.role)]:
         await db.delete(m)
     await db.flush()
     await db.refresh(user, ["memberships"])

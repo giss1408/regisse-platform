@@ -98,8 +98,12 @@ async def test_a_number_that_belongs_to_someone_else_is_refused(client):
     assert (await enrol(client, phone="0704040404")).json()["detail"] == "phone_taken"
     await make_user("0705050505", role="customer", product="supermarket", status="disabled")
     assert (await enrol(client, phone="0705050505")).json()["detail"] == "phone_taken"  # a switched-off account is not quietly revived
-    await enrol(client, phone="0706060606")
-    assert (await enrol(client, phone="0706060606")).json()["detail"] == "phone_taken"  # already enrolled, not yet active
+    first = (await enrol(client, phone="0706060606")).json()
+    # Enrolled again before she activated: the same pending account, unless the product asked for no existing person (one role per person).
+    refused = await client.post("/v1/service/staff", json={"phone": "0706060606", "display_name": "Awa", "role": "retailer_staff", "allow_existing": False}, headers=SMK)
+    assert refused.json()["detail"] == "phone_taken"
+    again = (await enrol(client, phone="0706060606")).json()
+    assert again["user_id"] == first["user_id"] and again["existing"] is True
 
 
 async def test_staff_who_forget_their_password_use_the_relay_like_merchants_do(client):

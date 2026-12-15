@@ -1,7 +1,7 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, Request
+from fastapi import APIRouter, Depends, Header, Query, Request
 from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -220,8 +220,9 @@ async def service_user(user_id: uuid.UUID, caller: str = Depends(service_caller)
 
 
 @router.delete("/service/staff/{user_id}")
-async def service_staff_remove(user_id: uuid.UUID, request: Request, caller: str = Depends(service_caller), db: AsyncSession = Depends(get_session)) -> dict:
-    result = await accounts.service_remove_staff(db, caller, user_id, client_ip(request))
+async def service_staff_remove(user_id: uuid.UUID, request: Request, role: str | None = Query(default=None, pattern=r"^[a-z][a-z_]{1,31}$"), caller: str = Depends(service_caller), db: AsyncSession = Depends(get_session)) -> dict:
+    """Takes the product's staff role(s) away: `?role=` removes that one only (a person can hold several), else all of the product's."""
+    result = await accounts.service_remove_staff(db, caller, user_id, client_ip(request), role)
     await db.commit()
     return {"result": result}
 
