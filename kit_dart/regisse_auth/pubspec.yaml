@@ -1,0 +1,16 @@
+name: regisse_auth
+description: "Client side of the platform sign-in service: protocol calls, token storage, JWT claims, single-flight renewal. No screens, no secrets."
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.5.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_secure_storage: ^9.2.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
