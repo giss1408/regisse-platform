@@ -20,3 +20,5 @@ A *fresh code* is a password and authenticator check (`POST /v1/step-up`) at mos
 
 `support` is meant for the phone inbox app. It can run nothing while its password is still the temporary one. Only a `super_admin`
 creates, resets or switches off a `support` account: that last action is how a lost phone is shut out.
+
+Fidelia's backend enrols its own `merchant`, `cashier` and `agent` through the service key (`service_staff_roles`); its `admin` and `super_admin` are created only by a `super_admin` of `auth`.

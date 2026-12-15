@@ -32,6 +32,8 @@ DEFAULT_PRODUCTS: dict = {
         },
         "self_register": {"app": "customer", "role": "customer"},
         "totp_roles": ["super_admin", "admin"],
+        # roles Fidelia's own backend may create and remove through the service endpoints (never its admins: a super admin creates those)
+        "service_staff_roles": ["merchant", "cashier", "agent"],
     },
     # A supermarket platform: customers (phone-first, like the others), a retailer's staff (created by the platform's own backend through
     # /v1/service/staff when a platform admin adds them), and the platform admin (authenticator code required).
