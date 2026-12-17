@@ -31,5 +31,5 @@ services:
         value: no-referrer
       - path: /*
         name: Content-Security-Policy
-        # connect-src allows any https origin until the address of `auth` is known: then tighten it to that one origin.
-        value: "default-src 'self'; connect-src 'self' https:; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+        # Allow only the staging auth API; tighten again if the console targets another environment.
+        value: "default-src 'self'; connect-src 'self' https://auth-api.staging.regisse.com; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
