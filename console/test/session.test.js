@@ -25,6 +25,44 @@ describe('sign-in', () => {
     expect(calls[0].body.phone).toBeUndefined()
   })
 
+  test('Fidelia admin sign-in requests the Fidelia audience and keeps its context through refresh', async () => {
+    const calls = fakeAuth({
+      'POST /v1/login': () => [200, pair('admin')],
+      'POST /v1/refresh': () => [200, pair('admin', 2)],
+    })
+    const s = await freshSession()
+    await s.signIn({ ...login, context: 'fidelia_admin' })
+    expect(calls[0].body).toMatchObject({ product: 'fidelia', app: 'admin', totp: CODE })
+    expect(s.sessionContext()).toBe('fidelia_admin')
+    expect(sessionStorage.getItem('regisse-console-context')).toBe('fidelia_admin')
+    await s.signOut()
+    expect(sessionStorage.getItem('regisse-console-context')).toBeNull()
+  })
+
+  test('Fidelia agent sign-in does not send an authenticator code', async () => {
+    const calls = fakeAuth({ 'POST /v1/login': () => [200, pair('agent')] })
+    const s = await freshSession()
+    await s.signIn({ identifier: '+2250700000001', password: 'a-password', context: 'fidelia_agent' })
+    expect(calls[0].body).toEqual({ phone: '+2250700000001', password: 'a-password', product: 'fidelia', app: 'agent' })
+    expect(s.sessionContext()).toBe('fidelia_agent')
+  })
+
+  test('Gombos admin sign-in uses its own TOTP-protected audience', async () => {
+    const calls = fakeAuth({ 'POST /v1/login': () => [200, pair('platform_admin')] })
+    const s = await freshSession()
+    await s.signIn({ ...login, context: 'gombos_admin' })
+    expect(calls[0].body).toMatchObject({ product: 'gombos', app: 'admin', totp: CODE })
+    expect(s.sessionContext()).toBe('gombos_admin')
+    expect(sessionStorage.getItem('regisse-console-context')).toBe('gombos_admin')
+  })
+
+  test('refuses invalid session contexts before sending credentials', async () => {
+    const calls = fakeAuth({})
+    const s = await freshSession()
+    await expect(s.signIn({ ...login, context: 'other' })).rejects.toMatchObject({ code: 'invalid_context' })
+    expect(calls).toHaveLength(0)
+  })
+
   test('a code that is not six digits sends nothing', async () => {
     const calls = fakeAuth({})
     const s = await freshSession()
@@ -76,6 +114,110 @@ describe('renewing', () => {
     expect(heard).toHaveBeenCalledWith(false, 'expired')
     expect(s.sessionRole()).toBeNull()
     expect(sessionStorage.getItem('regisse-console-refresh')).toBeNull()
+  })
+
+  test('a Fidelia token cannot call the platform admin API', async () => {
+    const calls = fakeAuth({ 'POST /v1/login': () => [200, pair('admin')] })
+    const s = await freshSession()
+    await s.signIn({ ...login, context: 'fidelia_admin' })
+    await expect(s.call('/v1/admin/users/search')).rejects.toMatchObject({ code: 'wrong_context' })
+    expect(calls).toHaveLength(1)
+  })
+
+  test('the Fidelia API receives a Fidelia-context bearer token', async () => {
+    const calls = fakeAuth({
+      'POST /v1/login': () => [200, pair('admin')],
+      'GET /api/admin/venues': () => [200, []],
+    })
+    const s = await freshSession()
+    await s.signIn({ ...login, context: 'fidelia_admin' })
+    expect(await s.fideliaCall('/api/admin/venues')).toEqual([])
+    expect(calls[1]).toMatchObject({ path: '/api/admin/venues', bearer: 'access-1' })
+    expect(calls[1].origin).toBe('http://localhost:8000')
+  })
+
+  test('the Gombos API requires its own context and sends its audience token', async () => {
+    const calls = fakeAuth({
+      'POST /v1/login': () => [200, pair('platform_admin')],
+      'GET /api/v1/admin/gombos/enrolments?status=pending': () => [200, { results: [] }],
+    })
+    const s = await freshSession()
+    await s.signIn({ ...login, context: 'gombos_admin' })
+    await expect(s.call('/v1/admin/users/search')).rejects.toMatchObject({ code: 'wrong_context' })
+    expect(await s.gombosCall('/api/v1/admin/gombos/enrolments?status=pending')).toEqual({ results: [] })
+    expect(calls[1]).toMatchObject({ origin: 'http://localhost:8000', bearer: 'access-1' })
+  })
+
+  test('Gombos error codes sent as { error } reach the page, like { detail } ones', async () => {
+    fakeAuth({
+      'POST /v1/login': () => [200, pair('platform_admin')],
+      'POST /api/v1/admin/gombos/staff': () => [409, { error: 'username_taken' }],
+      'POST /api/v1/admin/gombos/enrolments/1/approve': () => [409, { error: 'invalid_state' }],
+      'GET /api/v1/admin/gombos/offers': () => [403, { detail: 'forbidden' }],
+    })
+    const s = await freshSession()
+    await s.signIn({ ...login, context: 'gombos_admin' })
+    await expect(s.gombosCall('/api/v1/admin/gombos/staff', { method: 'POST', body: {} })).rejects.toMatchObject({ status: 409, code: 'username_taken' })
+    await expect(s.gombosCall('/api/v1/admin/gombos/enrolments/1/approve', { method: 'POST' })).rejects.toMatchObject({ code: 'invalid_state' })
+    await expect(s.gombosCall('/api/v1/admin/gombos/offers')).rejects.toMatchObject({ code: 'forbidden' })
+  })
+
+  test('Gombos photos bypass browser caches and send the audience token', async () => {
+    const calls = fakeAuth({
+      'POST /v1/login': () => [200, pair('platform_admin')],
+      'GET /api/v1/admin/gombos/photo': () => [200, { image: true }],
+    })
+    const s = await freshSession()
+    await s.signIn({ ...login, context: 'gombos_admin' })
+    const blob = await s.gombosPhoto('/api/v1/admin/gombos/photo')
+    expect(blob).toBeInstanceOf(Blob)
+    expect(calls[1]).toMatchObject({ bearer: 'access-1', cache: 'no-store' })
+  })
+
+  test('a Fidelia media upload sends its bearer to the product API and reports progress', async () => {
+    const calls = fakeAuth({ 'POST /v1/login': () => [200, pair('admin')] })
+    const s = await freshSession()
+    await s.signIn({ ...login, context: 'fidelia_admin' })
+    const requests = []
+    let responseStatus = 201
+    let responseBody = { id: 8, status: 'processing' }
+    class FakeXHR {
+      constructor() {
+        this.upload = {}
+        requests.push(this)
+      }
+      open(method, url) {
+        this.method = method
+        this.url = url
+      }
+      setRequestHeader(name, value) {
+        this.headers = { ...this.headers, [name]: value }
+      }
+      send(form) {
+        this.form = form
+        this.upload.onprogress({ lengthComputable: true, loaded: 50, total: 100 })
+        this.status = responseStatus
+        this.responseText = JSON.stringify(responseBody)
+        this.onload()
+      }
+    }
+    vi.stubGlobal('XMLHttpRequest', FakeXHR)
+    const progress = vi.fn()
+    const result = await s.fideliaUpload('/api/admin/venues/9/media', new File(['image'], 'photo.jpg'), progress)
+
+    expect(result).toEqual({ id: 8, status: 'processing' })
+    expect(requests[0].method).toBe('POST')
+    expect(new URL(requests[0].url).origin).toBe('http://localhost:8000')
+    expect(requests[0].headers.Authorization).toBe('Bearer access-1')
+    expect(requests[0].form.get('file').name).toBe('photo.jpg')
+    expect(progress).toHaveBeenCalledWith(0.5)
+    responseStatus = 413
+    responseBody = { detail: 'Fichier trop lourd : 25 Mo maximum' }
+    await expect(s.fideliaUpload('/api/admin/venues/9/media', new File(['image'], 'photo.jpg'))).rejects.toMatchObject({
+      status: 413,
+      code: 'Fichier trop lourd : 25 Mo maximum',
+    })
+    expect(calls).toHaveLength(1)
   })
 })
 
@@ -150,12 +292,14 @@ describe('temporary password', () => {
       'POST /v1/refresh': () => [200, pair('admin', 2)],
     })
     const s = await freshSession()
-    expect(await s.signIn(login)).toEqual({ mustChangePassword: true })
+    expect(await s.signIn({ ...login, context: 'fidelia_admin' })).toEqual({ mustChangePassword: true })
     expect(s.sessionRole()).toBeNull()
     expect(sessionStorage.getItem('regisse-console-refresh')).toBeNull()
     await s.changePassword('a-new-long-password')
     expect(calls.find((c) => c.path === '/v1/password/change').body).toEqual({ current_password: 'a-password', new_password: 'a-new-long-password' })
     expect(s.sessionRole()).toBe('admin')
+    expect(s.sessionContext()).toBe('fidelia_admin')
+    expect(sessionStorage.getItem('regisse-console-context')).toBe('fidelia_admin')
   })
 })
 

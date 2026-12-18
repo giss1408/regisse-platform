@@ -1,7 +1,8 @@
 # Render Blueprint: regisse-console, the team's back-office console, as a free static site.
 #
-# `auth` must list this site's address in AUTH_CORS_ORIGINS, and the build must know where `auth` is: set VITE_AUTH_BASE below.
-# Sign-in is phone or e-mail, password and authenticator code, at auth (product auth, app admin).
+# The auth and Fidelia APIs must list this site's exact address in their CORS settings.
+# Change product API origins and img-src if the production hosts differ. Gombos's host follows the other products'
+# pattern (gombos-api.staging.regisse.com); check it against the Caddy route once that is provisioned.
 
 services:
   - type: web
@@ -15,6 +16,10 @@ services:
       - key: NODE_VERSION
         value: "22.12.0"
       - key: VITE_AUTH_BASE
+        sync: false
+      - key: VITE_FIDELIA_API_BASE
+        sync: false
+      - key: VITE_GOMBOS_API_BASE
         sync: false
     headers:
       - path: /assets/*
@@ -31,5 +36,4 @@ services:
         value: no-referrer
       - path: /*
         name: Content-Security-Policy
-        # Allow only the staging auth API; tighten again if the console targets another environment.
-        value: "default-src 'self'; connect-src 'self' https://auth-api.staging.regisse.com; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+        value: "default-src 'self'; connect-src 'self' https://auth-api.staging.regisse.com https://fidelia-api.staging.regisse.com https://gombos-api.staging.regisse.com; img-src 'self' blob: data: https://fidelia-api.staging.regisse.com https://gombos-api.staging.regisse.com; media-src https://fidelia-api.staging.regisse.com; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"

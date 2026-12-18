@@ -15,9 +15,22 @@ async function fill({ identifier = '+491700000001', password = 'a-password', cod
 describe('sign-in page', () => {
   test('asks for an identifier, a password and the authenticator code', () => {
     render(<SignIn />)
+    expect(screen.getByLabelText(/espace/i)).toBeTruthy()
     expect(screen.getByLabelText(/téléphone ou e-mail/i)).toBeTruthy()
     expect(screen.getByLabelText(/mot de passe/i)).toBeTruthy()
     expect(screen.getByLabelText(/code/i)).toBeTruthy()
+  })
+
+  test('Fidelia agent sign-in does not ask for a code and sends the agent app', async () => {
+    const calls = fakeAuth({ 'POST /v1/login': () => [200, pair('agent')] })
+    render(<SignIn />)
+    const user = userEvent.setup()
+    await user.selectOptions(screen.getByLabelText(/espace/i), 'fidelia_agent')
+    await user.type(screen.getByLabelText(/téléphone ou e-mail/i), '+2250700000001')
+    await user.type(screen.getByLabelText(/mot de passe/i), 'a-password')
+    expect(screen.queryByLabelText(/code/i)).toBeNull()
+    await user.click(screen.getByRole('button', { name: /se connecter/i }))
+    await waitFor(() => expect(calls[0].body).toMatchObject({ product: 'fidelia', app: 'agent' }))
   })
 
   test('a wrong code shows its sentence, not the raw code', async () => {

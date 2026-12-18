@@ -313,6 +313,7 @@ class StaffResetIn(BaseModel):
 @router.post("/staff", status_code=201)
 async def create_staff(data: StaffIn, request: Request, admin: Principal = Depends(current_super_admin), db: AsyncSession = Depends(get_session)) -> dict:
     """Super admin only. Returns the temporary password (and authenticator secret when the role needs one) ONCE, to hand over in person."""
+    require_fresh(admin)
     out = await accounts.create_staff(db, raw_phone=data.phone, raw_email=data.email, display_name=data.display_name, product=data.product, role=data.role,
                                       admin_id=admin.user_id, ip=client_ip(request))
     await db.commit()
@@ -321,6 +322,7 @@ async def create_staff(data: StaffIn, request: Request, admin: Principal = Depen
 
 @router.post("/staff/{user_id}/reset")
 async def reset_staff(user_id: uuid.UUID, data: StaffResetIn, request: Request, admin: Principal = Depends(current_super_admin), db: AsyncSession = Depends(get_session)) -> dict:
+    require_fresh(admin)
     out = await accounts.reset_staff(db, user_id, reset_totp=data.reset_totp, admin_id=admin.user_id, ip=client_ip(request))
     await db.commit()
     return out

@@ -251,7 +251,16 @@ async def introspect(data: IntrospectIn, caller: str = Depends(service_caller), 
     user = await db.get(User, uuid.UUID(claims["sub"]))
     held = accounts._roles_for(user, claims["aud"]) if user else []
     alive = user is not None and user.status == "active" and claims["role"] in held and await accounts.session_active(db, claims["sid"])
-    return {"active": bool(alive), "sub": claims["sub"], "aud": claims["aud"], "role": claims["role"]} if alive else {"active": False}
+    return {
+        "active": True,
+        "sub": claims["sub"],
+        "aud": claims["aud"],
+        "role": claims["role"],
+        "app": claims.get("app"),
+        "amr": claims.get("amr", []),
+        "auth_time": claims.get("auth_time", 0),
+        "must_change_password": bool(claims.get("mcp")),
+    } if alive else {"active": False}
 
 
 class SessionCheckIn(BaseModel):

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { changePassword, signIn } from '../api/session.js'
+import { SESSION_CONTEXTS, changePassword, signIn } from '../api/session.js'
 import { useAction } from '../useAction.js'
 import { ErrorBox, Field } from '../ui.jsx'
 
@@ -8,6 +8,7 @@ export default function SignIn({ notice = '' }) {
   const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   const [totp, setTotp] = useState('')
+  const [context, setContext] = useState('platform')
   const [choosing, setChoosing] = useState(false)
   const [fresh, setFresh] = useState('')
   const action = useAction()
@@ -15,7 +16,7 @@ export default function SignIn({ notice = '' }) {
   const submit = (e) => {
     e.preventDefault()
     action.run(async () => {
-      const result = await signIn({ identifier, password, totp })
+      const result = await signIn({ identifier, password, totp, context })
       if (result.mustChangePassword) setChoosing(true)
     })
   }
@@ -32,16 +33,27 @@ export default function SignIn({ notice = '' }) {
       {notice && <p className="notice">{notice}</p>}
       {!choosing ? (
         <form onSubmit={submit}>
+          <Field label="Espace">
+            <select value={context} onChange={(e) => setContext(e.target.value)}>
+              {Object.entries(SESSION_CONTEXTS).map(([id, selected]) => (
+                <option key={id} value={id}>
+                  {selected.label}
+                </option>
+              ))}
+            </select>
+          </Field>
           <Field label="Téléphone ou e-mail">
             <input value={identifier} onChange={(e) => setIdentifier(e.target.value)} autoComplete="username" autoFocus />
           </Field>
           <Field label="Mot de passe">
             <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
           </Field>
-          <Field label="Code de l’application d’authentification" hint="Les 6 chiffres affichés par l’application.">
-            <input value={totp} onChange={(e) => setTotp(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" />
-          </Field>
-          <button disabled={action.busy || !identifier.trim() || !password}>Se connecter</button>
+          {SESSION_CONTEXTS[context].requiresTotp && (
+            <Field label="Code de l’application d’authentification" hint="Les 6 chiffres affichés par l’application.">
+              <input value={totp} onChange={(e) => setTotp(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" />
+            </Field>
+          )}
+          <button disabled={action.busy || !identifier.trim() || !password || (SESSION_CONTEXTS[context].requiresTotp && totp.length !== 6)}>Se connecter</button>
         </form>
       ) : (
         <form onSubmit={choose}>

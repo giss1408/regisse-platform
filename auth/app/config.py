@@ -23,6 +23,13 @@ DEFAULT_PRODUCTS: dict = {
         "self_register": {"app": "customer", "role": "customer"},
         "totp_roles": ["super_admin", "operator", "viewer", "pickup"],
     },
+    "gombos": {
+        "apps": {"admin": ["platform_admin"]},
+        "self_register": None,
+        "totp_roles": ["platform_admin"],
+        "admin_roles": ["platform_admin"],
+        "top_admin_roles": ["platform_admin"],
+    },
     "fidelia": {
         "apps": {
             "customer": ["customer"],

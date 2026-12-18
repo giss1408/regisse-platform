@@ -280,6 +280,8 @@ async def test_introspect_needs_a_service_key_and_sees_revocation(client):
     h = {"X-Service-Key": "svc-flariane-key"}
     r = (await client.post("/v1/introspect", json=body, headers=h)).json()
     assert r["active"] is True and r["aud"] == "flariane" and r["role"] == "customer"
+    assert r["app"] == "customer" and r["amr"] == ["pwd"] and r["auth_time"] > 0
+    assert r["must_change_password"] is False
     await client.post("/v1/logout", json={"refresh_token": t["refresh_token"]})
     assert (await client.post("/v1/introspect", json=body, headers=h)).json() == {"active": False}  # the signature is still valid, the session is not
 

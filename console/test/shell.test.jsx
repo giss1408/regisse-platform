@@ -37,6 +37,133 @@ describe('shell', () => {
     })
   }
 
+  test('only a platform super admin sees the global staff account creator', async () => {
+    await signIn('super_admin')
+    expect(await screen.findByRole('link', { name: 'Créer un compte' })).toBeTruthy()
+  })
+
+  test('the global creator requires fresh proof and shows one-time Gombos credentials', async () => {
+    const calls = fakeAuth({
+      'POST /v1/login': () => [200, pair('super_admin')],
+      'POST /v1/step-up': () => [200, { access_token: 'access-fresh' }],
+      'POST /v1/admin/staff': (_body, bearer) => bearer === 'access-fresh'
+        ? [201, { temporary_password: 'once-pass', totp: { secret: 'once-key' } }]
+        : [403, { detail: 'step_up_required' }],
+    })
+    render(<App />)
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText(/téléphone ou e-mail/i), '+2250700000001')
+    await user.type(screen.getByLabelText(/mot de passe/i), 'a-password')
+    await user.type(screen.getByLabelText(/code/i), '123456')
+    await user.click(screen.getByRole('button', { name: /se connecter/i }))
+    await user.click(await screen.findByRole('link', { name: 'Créer un compte' }))
+    await user.type(screen.getByLabelText('Nom de la personne'), 'Awa Admin')
+    await user.type(screen.getByLabelText(/téléphone ou e-mail/i), '+2250700000002')
+    await user.click(screen.getByRole('button', { name: 'Créer le compte' }))
+    await screen.findByRole('dialog')
+    await user.type(screen.getByLabelText(/mot de passe/i), 'a-password')
+    await user.type(screen.getByLabelText(/code/i), '654321')
+    await user.click(screen.getByRole('button', { name: /confirmer/i }))
+
+    expect(await screen.findByText('once-pass')).toBeTruthy()
+    expect(screen.getByText('once-key')).toBeTruthy()
+    expect(calls.find((call) => call.path === '/v1/admin/staff').body).toEqual({
+      display_name: 'Awa Admin',
+      product: 'gombos',
+      role: 'platform_admin',
+      phone: '+2250700000002',
+    })
+    await user.click(screen.getByRole('button', { name: /effacer les identifiants/i }))
+    expect(screen.queryByText('once-pass')).toBeNull()
+    expect(screen.queryByText('once-key')).toBeNull()
+  })
+
+  test('Gombos admin sees only the Gombos back office', async () => {
+    const calls = fakeAuth({ 'POST /v1/login': () => [200, pair('platform_admin')] })
+    render(<App />)
+    const user = userEvent.setup()
+    await user.selectOptions(await screen.findByLabelText(/espace/i), 'gombos_admin')
+    await user.type(screen.getByLabelText(/téléphone ou e-mail/i), '+2250700000001')
+    await user.type(screen.getByLabelText(/mot de passe/i), 'a-password')
+    await user.type(screen.getByLabelText(/code/i), '123456')
+    await user.click(screen.getByRole('button', { name: /se connecter/i }))
+    expect(await screen.findByRole('heading', { name: 'Demandes d’enrôlement' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Personnel et appareils' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: /personnes/i })).toBeNull()
+    expect(calls[0].body).toMatchObject({ product: 'gombos', app: 'admin' })
+  })
+
+  test('Fidelia super admin gets only the Fidelia administration screens', async () => {
+    const calls = fakeAuth({
+      'POST /v1/login': () => [200, pair('super_admin')],
+      'GET /api/admin/venues?include_samples=true': () => [200, []],
+    })
+    render(<App />)
+    const user = userEvent.setup()
+    await user.selectOptions(await screen.findByLabelText(/espace/i), 'fidelia_admin')
+    await user.type(screen.getByLabelText(/téléphone ou e-mail/i), '+2250700000001')
+    await user.type(screen.getByLabelText(/mot de passe/i), 'a-password')
+    await user.type(screen.getByLabelText(/code/i), '123456')
+    await user.click(screen.getByRole('button', { name: /se connecter/i }))
+    expect(await screen.findByRole('heading', { name: 'Commerces' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: /personnes/i })).toBeNull()
+    expect(calls.find((c) => c.path === '/api/admin/venues')?.bearer).toBe('access-1')
+  })
+
+  test('Fidelia agent gets only agent navigation', async () => {
+    const calls = fakeAuth({ 'POST /v1/login': () => [200, pair('agent')] })
+    render(<App />)
+    const user = userEvent.setup()
+    await user.selectOptions(await screen.findByLabelText(/espace/i), 'fidelia_agent')
+    await user.type(screen.getByLabelText(/téléphone ou e-mail/i), '+2250700000001')
+    await user.type(screen.getByLabelText(/mot de passe/i), 'a-password')
+    await user.click(screen.getByRole('button', { name: /se connecter/i }))
+    expect(await screen.findByRole('heading', { name: 'Inscrire un commerce' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Mes commerces' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Inscriptions' })).toBeNull()
+    expect(calls[0].body).toMatchObject({ product: 'fidelia', app: 'agent' })
+  })
+
+  test('Fidelia user enrolment uses shared step-up and keeps API audiences separate', async () => {
+    let attempts = 0
+    const calls = fakeAuth({
+      'POST /v1/login': () => [200, pair('super_admin')],
+      'POST /v1/step-up': () => [200, { access_token: 'access-fresh' }],
+      'GET /api/admin/venues?include_samples=true': () => [200, []],
+      'POST /api/admin/users/roles': (body, bearer) => {
+        attempts += 1
+        return bearer === 'access-fresh'
+          ? [200, { phone_masked: '07 •• •• 88 88', roles: ['agent'], venue_id: null }]
+          : [403, { detail: 'step_up_required' }]
+      },
+    })
+    render(<App />)
+    const user = userEvent.setup()
+    await user.selectOptions(await screen.findByLabelText(/espace/i), 'fidelia_admin')
+    await user.type(screen.getByLabelText(/téléphone ou e-mail/i), '+2250700000001')
+    await user.type(screen.getByLabelText(/mot de passe/i), 'a-password')
+    await user.type(screen.getByLabelText(/code/i), '123456')
+    await user.click(screen.getByRole('button', { name: /se connecter/i }))
+    await user.click(await screen.findByRole('link', { name: 'Utilisateurs' }))
+    await user.type(await screen.findByLabelText('Numéro de téléphone'), '0788888888')
+    await user.selectOptions(screen.getByLabelText('Rôle'), 'agent')
+    await user.click(screen.getByRole('button', { name: 'Ajouter' }))
+    await screen.findByRole('dialog')
+    await user.type(screen.getByLabelText(/mot de passe/i), 'a-password')
+    await user.type(screen.getByLabelText(/code/i), '654321')
+    await user.click(screen.getByRole('button', { name: /confirmer/i }))
+
+    expect(await screen.findByText(/07 •• •• 88 88/)).toBeTruthy()
+    expect(attempts).toBe(2)
+    const stepUp = calls.find((c) => c.path === '/v1/step-up')
+    const roleRequest = calls.filter((c) => c.path === '/api/admin/users/roles')
+    expect(stepUp).toMatchObject({ origin: 'http://localhost:8080', bearer: 'access-1', body: { password: 'a-password', totp: '654321' } })
+    expect(roleRequest).toHaveLength(2)
+    expect(roleRequest.every((c) => c.origin === 'http://localhost:8000')).toBe(true)
+    expect(roleRequest.map((c) => c.bearer)).toEqual(['access-1', 'access-fresh'])
+    expect(roleRequest[0].body).toEqual({ phone: '0788888888', role: 'agent' })
+  })
+
   test('a refused refresh returns to sign-in with the session-expired sentence', async () => {
     sessionStorage.setItem('regisse-console-refresh', 'refresh-old')
     fakeAuth({ 'POST /v1/refresh': () => [401, { detail: 'invalid_token' }] })
@@ -50,6 +177,18 @@ describe('shell', () => {
     fakeAuth({ 'POST /v1/refresh': () => [200, pair('admin', 2)] })
     render(<App />)
     expect(await screen.findByRole('link', { name: /personnes/i })).toBeTruthy()
+  })
+
+  test('a reload resumes the selected Fidelia context, not the platform context', async () => {
+    sessionStorage.setItem('regisse-console-refresh', 'refresh-old')
+    sessionStorage.setItem('regisse-console-context', 'fidelia_admin')
+    fakeAuth({
+      'POST /v1/refresh': () => [200, pair('super_admin', 2)],
+      'GET /api/admin/venues?include_samples=true': () => [200, []],
+    })
+    render(<App />)
+    expect(await screen.findByRole('link', { name: 'Commerces' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: /personnes/i })).toBeNull()
   })
 
   test('sign-out clears the session and shows sign-in', async () => {
