@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { AUTH_BASE, onSessionChange, resume, sessionRole, signOut } from './api/session.js'
+import { AUTH_BASE, onSessionChange, resume, sessionContext, sessionRole, signOut } from './api/session.js'
 import { sentence } from './messages.js'
 import { access } from './permissions.js'
 import { SECTIONS } from './sections.js'
@@ -41,12 +41,18 @@ export default function App({ authBase = AUTH_BASE }) {
   if (session === 'out') return <SignIn notice={notice} />
 
   const role = sessionRole()
-  const sections = SECTIONS.filter((s) => access(role, s.minimumAction) !== 'no')
+  const context = sessionContext()
+  const sectionRole = context === 'fidelia_admin' && role === 'super_admin' ? 'admin' : role
+  const sections = SECTIONS.filter((s) => {
+    if (s.context !== context) return false
+    if (s.roles) return s.roles.includes(sectionRole)
+    return access(role, s.minimumAction) !== 'no'
+  })
   const current = sections.find((s) => hash.startsWith(`#/${s.id}`)) || sections[0]
   return (
     <div className="shell">
       <header className="top">
-        <strong className="brand">Console de l’équipe</strong>
+      <strong className="brand">Console de l’équipe · {context === 'platform' ? 'Plateforme' : context === 'petitgombo_admin' ? 'petitGombo' : 'Fidelia'}</strong>
         <nav>
           {sections.map((s) => (
             <a key={s.id} href={`#/${s.id}`} className={s === current ? 'active' : ''}>
@@ -59,7 +65,9 @@ export default function App({ authBase = AUTH_BASE }) {
           Se déconnecter
         </button>
       </header>
-      <main>{current ? <current.Component role={role} /> : <p className="muted">Rien à afficher pour votre rôle.</p>}</main>
+      <main>
+        {current ? <current.Component role={sectionRole} /> : <p className="muted">Aucun écran disponible pour cet espace et ce rôle.</p>}
+      </main>
       <StepUpDialog />
     </div>
   )

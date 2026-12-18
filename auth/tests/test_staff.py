@@ -20,6 +20,32 @@ async def test_only_a_super_admin_creates_staff(client):
     assert (await client.post("/v1/admin/staff", headers=boss, json=body())).status_code == 201
 
 
+async def test_staff_creation_requires_fresh_proof_and_supports_petitgombo(client):
+    stale = await admin_headers("super_admin", "0700000003", age_s=301)
+    refused = await client.post("/v1/admin/staff", headers=stale, json=body())
+    assert refused.status_code == 403 and refused.json()["detail"] == "step_up_required"
+
+    boss = await admin_headers("super_admin", "0700000002")
+    response = await client.post(
+        "/v1/admin/staff",
+        headers=boss,
+        json=body(phone="0722222222", product="petitgombo", role="platform_admin", display_name="PetitGombo Admin"),
+    )
+    created = response.json()
+    assert response.status_code == 201 and created["totp"]["secret"]
+    login = await client.post(
+        "/v1/login",
+        json={
+            "phone": "0722222222",
+            "password": created["temporary_password"],
+            "product": "petitgombo",
+            "app": "admin",
+            "totp": pyotp.TOTP(created["totp"]["secret"]).now(),
+        },
+    )
+    assert login.status_code == 200 and login.json()["role"] == "platform_admin"
+
+
 async def test_staff_with_totp_role_gets_password_and_authenticator_once_and_must_change_it(client):
     boss = await admin_headers("super_admin", "0700000002")
     r = await client.post("/v1/admin/staff", headers=boss, json=body())

@@ -6,11 +6,11 @@ export function fakeAuth(routes) {
   const calls = []
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (url, { method = 'GET', body, headers = {} } = {}) => {
+    vi.fn(async (url, { method = 'GET', body, headers = {}, cache } = {}) => {
       const { pathname, search } = new URL(url)
       const sent = typeof body === 'string' ? JSON.parse(body) : body
       const bearer = (headers.Authorization || '').replace(/^Bearer /, '') || null
-      calls.push({ method, path: pathname, search, body: sent, bearer })
+      calls.push({ method, origin: new URL(url).origin, path: pathname, search, body: sent, bearer, cache })
       const handler = routes[`${method} ${pathname}${search}`] || routes[`${method} ${pathname}`]
       const [status, json] = handler ? await handler(sent, bearer) : [404, { detail: 'not_found' }]
       return new Response(json === undefined ? null : JSON.stringify(json), { status })
