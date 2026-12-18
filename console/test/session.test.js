@@ -148,6 +148,20 @@ describe('renewing', () => {
     expect(calls[1]).toMatchObject({ origin: 'http://localhost:8000', bearer: 'access-1' })
   })
 
+  test('petitGombo error codes sent as { error } reach the page, like { detail } ones', async () => {
+    fakeAuth({
+      'POST /v1/login': () => [200, pair('platform_admin')],
+      'POST /api/v1/admin/petitgombo/staff': () => [409, { error: 'username_taken' }],
+      'POST /api/v1/admin/petitgombo/enrolments/1/approve': () => [409, { error: 'invalid_state' }],
+      'GET /api/v1/admin/petitgombo/offers': () => [403, { detail: 'forbidden' }],
+    })
+    const s = await freshSession()
+    await s.signIn({ ...login, context: 'petitgombo_admin' })
+    await expect(s.petitgomboCall('/api/v1/admin/petitgombo/staff', { method: 'POST', body: {} })).rejects.toMatchObject({ status: 409, code: 'username_taken' })
+    await expect(s.petitgomboCall('/api/v1/admin/petitgombo/enrolments/1/approve', { method: 'POST' })).rejects.toMatchObject({ code: 'invalid_state' })
+    await expect(s.petitgomboCall('/api/v1/admin/petitgombo/offers')).rejects.toMatchObject({ code: 'forbidden' })
+  })
+
   test('petitGombo photos bypass browser caches and send the audience token', async () => {
     const calls = fakeAuth({
       'POST /v1/login': () => [200, pair('platform_admin')],

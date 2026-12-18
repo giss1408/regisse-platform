@@ -112,7 +112,8 @@ async function decode(response) {
     body = null
   }
   if (response.ok) return body
-  const detail = body && body.detail
+  // `auth` and DRF answer { detail }; petitGombo's own errors answer { error }.
+  const detail = body && (body.detail ?? body.error)
   if (typeof detail === 'string') throw new ApiError(response.status, detail)
   throw new ApiError(response.status, Array.isArray(detail) ? 'invalid_input' : `http_${response.status}`)
 }

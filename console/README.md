@@ -50,5 +50,6 @@ closing the tab ends it. Sensitive actions use `/v1/step-up` and are retried at 
 
 ## Hosting
 
-`render.yaml` describes a free Render static site. Set all API base URLs there. Its CSP contains staging API hosts plus a petitGombo example
-host; replace `api.petitgombo.example` with the exact API host before deploying and allow that same origin in `img-src`.
+`render.yaml` describes a free Render static site. Set all API base URLs there. Its CSP lists the staging API hosts, including petitGombo's
+at `petitgombo-api.staging.regisse.com` (the other products' naming pattern; confirm it matches the Caddy route). For another environment,
+change each product's host in both `connect-src` and `img-src`. A browser blocks any API host missing from the CSP.
