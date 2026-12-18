@@ -17,7 +17,7 @@ cat > "$T/bin/docker" <<'F'
 if [ "$1" = pull ]; then echo "pull $2" >> "$LOG"; [ -n "${FAIL_PULL:-}" ] && [[ "$2" == *"$FAIL_PULL"* ]] && exit 1; exit 0; fi
 if [ "$1" = compose ]; then
   file=""; prev=""; for a in "$@"; do [ "$prev" = -f ] && file="$a"; prev="$a"; done
-  img="${AUTH_IMAGE:-}${SCOLARIS_IMAGE:-}${EVENTAFRIK_IMAGE:-}${SUPERMARKET_IMAGE:-}${FIDELIA_IMAGE:-}"; echo "file=$file content=$(cat "$file" 2>/dev/null)" >> "$LOG.files"; echo "up dir=${PWD##*/srv/} head=$(git rev-parse HEAD) image=$img site=${SCOLARIS_SITE_IMAGE:-}${SUPERMARKET_SITE_IMAGE:-} migrate=${RUN_MIGRATIONS:-unset} site_url=${SITE_URL:-unset} args=${*:2}" >> "$LOG"
+  img="${AUTH_IMAGE:-}${SCOLARIS_IMAGE:-}${EVENTAFRIK_IMAGE:-}${SUPERMARKET_IMAGE:-}${FIDELIA_IMAGE:-}${FLARIANE_IMAGE:-}${GOMBOS_IMAGE:-}"; echo "file=$file content=$(cat "$file" 2>/dev/null)" >> "$LOG.files"; echo "up dir=${PWD##*/srv/} head=$(git rev-parse HEAD) image=$img site=${SCOLARIS_SITE_IMAGE:-}${SUPERMARKET_SITE_IMAGE:-} migrate=${RUN_MIGRATIONS:-unset} site_url=${SITE_URL:-unset} args=${*:2}" >> "$LOG"
   [ -n "${FAIL_UP:-}" ] && [[ "$img" == *"$FAIL_UP"* ]] && exit 1; exit 0; fi
 exit 0
 F
@@ -108,5 +108,21 @@ for line in "EVENTAFRIK_IMAGE=$R/eventafrik-backend:$eva" "EVENTAFRIK_SITE_IMAGE
 grep -q "site_url=https://eventafrik.staging.example.com" "$LOG" && ok "...and they are in force when it starts" || bad "start: $(grep ^up "$LOG")"
 rm "$f" "$T/srv/platform/infra/.env"; ENVS=(); run eventafrik "$eva"
 [ $RC != 0 ] && ! grep -qE "^(backup|up)" "$LOG" && ok "eventafrik without a platform domain changes nothing" || bad "no domain: rc=$RC $(cat "$LOG")"
+
+# flariane and gombos: each in its own repository folder with the compose file at the root; one image shared by all their services
+for pair in "flariane flariane FLARIANE_IMAGE" "gombos gombos GOMBOS_IMAGE"; do
+  set -- $pair; prod=$1; folder=$2; var=$3
+  mkdir -p "$T/srv/$folder"; g "$T/srv/$folder" init -q
+  echo c > "$T/srv/$folder/compose.platform.yaml"; echo .env > "$T/srv/$folder/.gitignore"; g "$T/srv/$folder" add -A; g "$T/srv/$folder" commit -qm v1
+  c1=$(git -C "$T/srv/$folder" rev-parse HEAD); echo 2 > "$T/srv/$folder/v"; g "$T/srv/$folder" add -A; g "$T/srv/$folder" commit -qm v2; c2=$(git -C "$T/srv/$folder" rev-parse HEAD)
+  ENVS=(); run "$prod" "$c1"
+  [ $RC = 0 ] && grep -q "^pull $R/$prod-backend:$c1$" "$LOG" && [ "$(grep -c ^pull "$LOG")" = 1 ] && ok "$prod deploys its one image" || bad "$prod: $OUT"
+  grep -q "^up dir=$folder head=$c1 image=$R/$prod-backend:$c1 .*migrate=1 .*up -d --no-build --wait" "$LOG" && ok "...from its own folder, at that commit, migrating" || bad "$prod up: $(grep ^up "$LOG")"
+  grep -qx "$var=$R/$prod-backend:$c1" "$T/srv/$folder/.env" && ok "a manual compose run in $folder uses the deployed image" || bad "$prod .env: $(cat "$T/srv/$folder/.env" 2>/dev/null)"
+  ENVS=(); run "$prod" "$c2"; ENVS=(); run "$prod" --previous
+  [ $RC = 0 ] && grep -q "head=$c1 .*migrate=0" "$LOG" && [ "$(state $prod.current)" = "$c1" ] && ok "$prod --previous goes back without migrating" || bad "$prod previous: $OUT / $(grep ^up "$LOG")"
+  FAIL_UP="$prod-backend:$c2"; ENVS=(FAIL_UP="$FAIL_UP"); run "$prod" "$c2"
+  [ $RC != 0 ] && [ "$(state $prod.current)" = "$c1" ] && ok "$prod: a version that does not become healthy leaves the old one running" || bad "$prod unhealthy: rc=$RC cur=$(state $prod.current)"
+done
 
 echo; echo "result: $pass passed, $failn failed"; [ "$failn" -eq 0 ]

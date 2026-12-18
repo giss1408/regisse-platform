@@ -155,11 +155,13 @@ each as limits; measured about 120 MB each. Uploaded media (videos up to 150 MB,
 volume `fidelia_media`, not in the database backups.
 
 1. **[you]** Cloudflare DNS, proxy off: `fidelia-api.staging` to `<SERVER_IP>`.
-2. **[you]** After CI is green on `main` of djassa-BE (job `platform-image`): make the package `fidelia-backend` public.
-3. **[server]** The folder must be `fidelia/fidelia-BE` (deploy.sh looks there, and the compose file finds the kit at `../../../platform/kit`).
+2. **[you]** After CI is green on `main` of the `fidelia` repository (job `platform-image` in "CI — Build & Security Scan"): make the package `fidelia-backend` public.
+3. **[server]** The Fidelia code is the `fidelia` repository (it replaced `djassa-BE`, and its history contains it). The folder keeps its old name,
+   `fidelia/fidelia-BE`: deploy.sh looks there, and the compose file finds the kit at `../../../platform/kit`. A server that still has the
+   `djassa-BE` clone there only changes its address: `git -C /srv/regisse/fidelia/fidelia-BE remote set-url origin https://github.com/giss1408/fidelia.git && git -C /srv/regisse/fidelia/fidelia-BE fetch`.
    `wire-hooks.sh` without `--restart`: that option would recreate auth from the platform checkout's compose file instead of the deployed one.
 ```
-cd /srv/regisse && git -C platform pull --ff-only && mkdir -p fidelia && git clone https://github.com/giss1408/djassa-BE.git fidelia/fidelia-BE
+cd /srv/regisse && git -C platform pull --ff-only && mkdir -p fidelia && git clone https://github.com/giss1408/fidelia.git fidelia/fidelia-BE
 cd platform/infra
 scripts/new-product.sh fidelia --max-body 160MB
 scripts/add-service-key.sh fidelia
@@ -171,6 +173,68 @@ scripts/wire-hooks.sh --products fidelia --check                             # w
 ```
 Proof: `make-product-env.sh` prints no `EMPTY OR UNRESOLVED`; `https://fidelia-api.staging.regisse.com/healthz` answers 200 and
 `/api/internal/phone-changed` answers 404 there; `--check` reports the fidelia hook OK.
+
+## 7e. Adding Flariane (API and worker; the apps are phones, nothing to host)
+
+Test data only: `platform.env.defaults` sets `FLR_ENV=staging`, WhatsApp and push in `log` mode (nothing is sent), uploads on the server's disk.
+The live service on Render is not touched: this is a second, separate instance with its own database. Memory: web 512 MB, worker 384 MB as
+limits. Uploaded screenshots live in the compose volume `uploads`, not in the database backups. Sign-in through auth is on (`FLR_SSO_ENABLED=1`).
+
+1. **[you]** Cloudflare DNS, proxy off: `flariane-api.staging` to `<SERVER_IP>`.
+2. **[you]** After CI is green on `main` of `flariane` (job `images`): make the package `flariane-backend` public.
+3. **[server]**
+```
+cd /srv/regisse && git -C platform pull --ff-only && git clone https://github.com/giss1408/flariane.git flariane
+cd platform/infra
+scripts/new-product.sh flariane --max-body 12MB
+scripts/add-service-key.sh flariane
+scripts/make-product-env.sh flariane ../../flariane/.env.platform --defaults ../../flariane/platform.env.defaults
+scripts/wire-hooks.sh --products flariane,fidelia                            # number-change hook key, both sides (drop fidelia if it is not on staging)
+(cd ../auth && docker compose -f compose.deployed.yaml up -d --wait)      # auth reads the key and the hook: a few seconds without sign-in
+scripts/deploy.sh flariane "$(git -C /srv/regisse/flariane rev-parse origin/main)"
+scripts/wire-hooks.sh --products flariane,fidelia --check                    # wrong key 403, right key ok
+```
+`--max-body 12MB`: a cart screenshot is at most 10 MB (`FLR_MAX_UPLOAD_MB`).
+Proof: `make-product-env.sh` prints no `EMPTY OR UNRESOLVED`; `https://flariane-api.staging.regisse.com/healthz` and `/readyz` answer 200;
+`/internal/phone-changed` answers 404 there; `--check` reports the flariane hook OK.
+
+4. **[you, on your Mac]** The first super admin. The setup token is `FLR_SETUP_TOKEN` in `/srv/regisse/flariane/.env.platform` on the server: read it there
+   and type it when the script asks (never paste it into a chat).
+```
+cd flariane && FLR_API_BASE_URL=https://flariane-api.staging.regisse.com python3 setup_admin.py
+```
+It prints the authenticator key to put in your authenticator app. Then run the admin app against staging and sign in:
+`cd admin_app && flutter run --dart-define=API_BASE_URL=https://flariane-api.staging.regisse.com --dart-define=AUTH_BASE_URL=https://auth-api.staging.regisse.com`
+(the customer app takes the same two flags). The first device of the first admin is approved automatically, later devices are approved from an approved one.
+Not on staging yet: metrics (`/metrics` is not in Flariane's `main`), so monitoring does not scrape it; the container logs are collected.
+
+## 7f. Adding Gombos (API, worker and scheduler; the team console is separate)
+
+Test data only: mock messaging, payment and map providers (the Django defaults), identity checked by staff review. Memory: web 512 MB, worker 384 MB,
+beat 192 MB as limits. Uploaded verification photos live in the compose volume `verification_data` (private; never in a public folder), not in the
+database backups: copy it out before removing the volume or moving servers. Plain PostgreSQL is enough (no `--postgis`).
+
+1. **[you]** Cloudflare DNS, proxy off: `gombos-api.staging` to `<SERVER_IP>`.
+2. **[you]** After CI is green on `main` of `mainsUtiles` (job `images`): make the package `gombos-backend` public.
+3. **[server]** The GitHub repository is `mainsUtiles`; the folder on the server must be `gombos` (deploy.sh looks there).
+```
+cd /srv/regisse && git -C platform pull --ff-only && git clone https://github.com/giss1408/mainsUtiles.git gombos
+cd platform/infra
+scripts/new-product.sh gombos --max-body 6MB
+scripts/add-service-key.sh gombos
+(cd ../auth && docker compose -f compose.deployed.yaml up -d --wait)      # auth reads the new key: a few seconds without sign-in
+scripts/make-product-env.sh gombos ../../gombos/.env.platform --defaults ../../gombos/platform.env.defaults
+scripts/deploy.sh gombos "$(git -C /srv/regisse/gombos rev-parse origin/main)"
+```
+Proof: `make-product-env.sh` prints no `EMPTY OR UNRESOLVED`; `https://gombos-api.staging.regisse.com/healthz` answers 200; `docker compose ps` in
+`/srv/regisse/gombos` shows web (healthy), worker and beat running.
+
+4. **[you]** Sign in to the team console as a `platform_admin` of product `gombos`: create the account in the console (Staff > Create) or give an existing
+   super admin the role through the auth admin API (`POST /v1/admin/memberships`). The console's address must be in `CONSOLE_CORS_ORIGINS`
+   (`platform.env.defaults` assumes `https://regisse-console.onrender.com`: change it there if the console lives elsewhere, then run `make-product-env.sh` again and
+   `docker compose -f compose.platform.yaml up -d` in `/srv/regisse/gombos`). The console must also point at `https://gombos-api.staging.regisse.com`
+   (`VITE_GOMBOS_API_BASE`) and its CSP must list that host (already so in `console/render.yaml`).
+Not on staging yet: metrics (Gombos exposes no `/metrics`), so monitoring does not scrape it; the container logs are collected.
 
 ## 8. Checks [you, on your Mac]
 

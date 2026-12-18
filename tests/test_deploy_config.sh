@@ -9,7 +9,7 @@ pass=0; failn=0; ok(){ echo "  PASS  $1"; pass=$((pass+1)); }; bad(){ echo "  FA
 # resolved compose config with an empty settings file: prints "service image RUN_MIGRATIONS"
 conf(){ # compose-file [VAR=value ...]
   local f="$1"; shift; mkdir -p "$T/c"; cp "$f" "$T/c/compose.yaml"; : > "$T/c/.env.platform"
-  env -u AUTH_IMAGE -u SCOLARIS_IMAGE -u SCOLARIS_SITE_IMAGE -u EVENTAFRIK_IMAGE -u EVENTAFRIK_SITE_IMAGE -u SUPERMARKET_IMAGE -u SUPERMARKET_SITE_IMAGE -u FIDELIA_IMAGE -u RUN_MIGRATIONS "$@" docker compose -f "$T/c/compose.yaml" config --format json 2>/dev/null \
+  env -u AUTH_IMAGE -u SCOLARIS_IMAGE -u SCOLARIS_SITE_IMAGE -u EVENTAFRIK_IMAGE -u EVENTAFRIK_SITE_IMAGE -u SUPERMARKET_IMAGE -u SUPERMARKET_SITE_IMAGE -u FIDELIA_IMAGE -u FLARIANE_IMAGE -u GOMBOS_IMAGE -u RUN_MIGRATIONS "$@" docker compose -f "$T/c/compose.yaml" config --format json 2>/dev/null \
     | python3 -c 'import json,sys; [print(n, s.get("image"), (s.get("environment") or {}).get("RUN_MIGRATIONS","-")) for n,s in sorted(json.load(sys.stdin)["services"].items())]'
 }
 A="$ROOT/auth/compose.platform.yaml"; S="$REPOS/scolaris/compose.platform.yaml"
@@ -33,7 +33,7 @@ smrun(){ : > "$T/log"; env -u RUN_MIGRATIONS "$@" LOG="$T/log" PATH="$T/smstub:$
 [ "$(smrun)" = "python manage.py migrate;gunicorn;" ] && ok "supermarket: by default it migrates, then starts" || bad "supermarket default: $(smrun)"
 [ "$(smrun MIGRATE_EXIT=1)" = "python manage.py migrate;" ] && ok "supermarket: a failed migration does not start the server" || bad "supermarket failed migration: $(smrun MIGRATE_EXIT=1)"
 
-F="$REPOS/fidelia/fidelia-BE/backend-api/compose.platform.yaml"
+F="$REPOS/fidelia/backend-api/compose.platform.yaml"; [ -f "$F" ] || F="$REPOS/fidelia/fidelia-BE/backend-api/compose.platform.yaml"   # the monorepo, or the old layout
 [ "$(conf "$F")" = "$(printf 'web fidelia-backend:local 1\nworker fidelia-backend:local -')" ] && ok "fidelia: the local image and migrations by default" || bad "fidelia defaults: $(conf "$F" | tr '\n' ';')"
 [ "$(conf "$F" FIDELIA_IMAGE=r/b:1 RUN_MIGRATIONS=0)" = "$(printf 'web r/b:1 0\nworker r/b:1 -')" ] && ok "fidelia: web and worker follow FIDELIA_IMAGE, migrations can be skipped" || bad "fidelia set: $(conf "$F" FIDELIA_IMAGE=r/b:1 RUN_MIGRATIONS=0 | tr '\n' ';')"
 
@@ -59,4 +59,11 @@ fcmd=$(mkdir -p "$T/c"; cp "$F" "$T/c/compose.yaml"; : > "$T/c/.env.platform"; d
 [ "$(run "$fcmd" RUN_MIGRATIONS=0)" = "uvicorn " ] && ok "fidelia: RUN_MIGRATIONS=0 starts the server without migrating" || bad "fidelia 0: $(run "$fcmd" RUN_MIGRATIONS=0)"
 [ "$(run "$fcmd")" = "alembic uvicorn " ] && ok "fidelia: by default it migrates, then starts" || bad "fidelia default: $(run "$fcmd")"
 [ "$(run "$fcmd" ALEMBIC_EXIT=1)" = "alembic " ] && ok "fidelia: a failed migration does not start the server" || bad "fidelia failed migration: $(run "$fcmd" ALEMBIC_EXIT=1)"
+FL="$REPOS/flariane/compose.platform.yaml"
+[ "$(conf "$FL")" = "$(printf 'web flariane-backend:local 1\nworker flariane-backend:local -')" ] && ok "flariane: the local image and migrations by default" || bad "flariane defaults: $(conf "$FL" | tr '\n' ';')"
+[ "$(conf "$FL" FLARIANE_IMAGE=r/b:1 RUN_MIGRATIONS=0)" = "$(printf 'web r/b:1 0\nworker r/b:1 -')" ] && ok "flariane: web and worker follow FLARIANE_IMAGE, migrations can be skipped" || bad "flariane set: $(conf "$FL" FLARIANE_IMAGE=r/b:1 RUN_MIGRATIONS=0 | tr '\n' ';')"
+GB="$REPOS/mainsUtiles/compose.platform.yaml"
+[ "$(conf "$GB")" = "$(printf 'beat gombos-backend:local -\nweb gombos-backend:local 1\nworker gombos-backend:local -')" ] && ok "gombos: the local image and migrations by default" || bad "gombos defaults: $(conf "$GB" | tr '\n' ';')"
+[ "$(conf "$GB" GOMBOS_IMAGE=r/b:1 RUN_MIGRATIONS=0)" = "$(printf 'beat r/b:1 -\nweb r/b:1 0\nworker r/b:1 -')" ] && ok "gombos: all three services follow GOMBOS_IMAGE, migrations can be skipped" || bad "gombos set: $(conf "$GB" GOMBOS_IMAGE=r/b:1 RUN_MIGRATIONS=0 | tr '\n' ';')"
+
 echo; echo "result: $pass passed, $failn failed"; [ "$failn" -eq 0 ]
