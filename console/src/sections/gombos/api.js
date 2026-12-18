@@ -1,4 +1,4 @@
-import { ApiError, petitgomboCall, petitgomboPhoto } from '../../api/session.js'
+import { ApiError, gombosCall, gombosPhoto } from '../../api/session.js'
 
 const MESSAGES = {
   invalid_input: 'Une information est incorrecte ou manquante.',
@@ -16,7 +16,7 @@ function withMessage(error) {
 
 export async function api(path, options) {
   try {
-    return await petitgomboCall(path, options)
+    return await gombosCall(path, options)
   } catch (error) {
     throw withMessage(error)
   }
@@ -24,7 +24,7 @@ export async function api(path, options) {
 
 export async function photo(path) {
   try {
-    return await petitgomboPhoto(path)
+    return await gombosPhoto(path)
   } catch (error) {
     throw withMessage(error)
   }

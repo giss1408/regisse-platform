@@ -4,7 +4,7 @@ import { useAction } from '../../../useAction.js'
 import { api } from '../api.js'
 import PageControls from '../PageControls.jsx'
 
-const BASE = '/api/v1/admin/petitgombo/offers'
+const BASE = '/api/v1/admin/gombos/offers'
 const LABELS = {
   in_review: 'À modérer',
   published: 'Publiée',

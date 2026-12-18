@@ -47,13 +47,13 @@ describe('sign-in', () => {
     expect(s.sessionContext()).toBe('fidelia_agent')
   })
 
-  test('petitGombo admin sign-in uses its own TOTP-protected audience', async () => {
+  test('Gombos admin sign-in uses its own TOTP-protected audience', async () => {
     const calls = fakeAuth({ 'POST /v1/login': () => [200, pair('platform_admin')] })
     const s = await freshSession()
-    await s.signIn({ ...login, context: 'petitgombo_admin' })
-    expect(calls[0].body).toMatchObject({ product: 'petitgombo', app: 'admin', totp: CODE })
-    expect(s.sessionContext()).toBe('petitgombo_admin')
-    expect(sessionStorage.getItem('regisse-console-context')).toBe('petitgombo_admin')
+    await s.signIn({ ...login, context: 'gombos_admin' })
+    expect(calls[0].body).toMatchObject({ product: 'gombos', app: 'admin', totp: CODE })
+    expect(s.sessionContext()).toBe('gombos_admin')
+    expect(sessionStorage.getItem('regisse-console-context')).toBe('gombos_admin')
   })
 
   test('refuses invalid session contexts before sending credentials', async () => {
@@ -136,40 +136,40 @@ describe('renewing', () => {
     expect(calls[1].origin).toBe('http://localhost:8000')
   })
 
-  test('the petitGombo API requires its own context and sends its audience token', async () => {
+  test('the Gombos API requires its own context and sends its audience token', async () => {
     const calls = fakeAuth({
       'POST /v1/login': () => [200, pair('platform_admin')],
-      'GET /api/v1/admin/petitgombo/enrolments?status=pending': () => [200, { results: [] }],
+      'GET /api/v1/admin/gombos/enrolments?status=pending': () => [200, { results: [] }],
     })
     const s = await freshSession()
-    await s.signIn({ ...login, context: 'petitgombo_admin' })
+    await s.signIn({ ...login, context: 'gombos_admin' })
     await expect(s.call('/v1/admin/users/search')).rejects.toMatchObject({ code: 'wrong_context' })
-    expect(await s.petitgomboCall('/api/v1/admin/petitgombo/enrolments?status=pending')).toEqual({ results: [] })
+    expect(await s.gombosCall('/api/v1/admin/gombos/enrolments?status=pending')).toEqual({ results: [] })
     expect(calls[1]).toMatchObject({ origin: 'http://localhost:8000', bearer: 'access-1' })
   })
 
-  test('petitGombo error codes sent as { error } reach the page, like { detail } ones', async () => {
+  test('Gombos error codes sent as { error } reach the page, like { detail } ones', async () => {
     fakeAuth({
       'POST /v1/login': () => [200, pair('platform_admin')],
-      'POST /api/v1/admin/petitgombo/staff': () => [409, { error: 'username_taken' }],
-      'POST /api/v1/admin/petitgombo/enrolments/1/approve': () => [409, { error: 'invalid_state' }],
-      'GET /api/v1/admin/petitgombo/offers': () => [403, { detail: 'forbidden' }],
+      'POST /api/v1/admin/gombos/staff': () => [409, { error: 'username_taken' }],
+      'POST /api/v1/admin/gombos/enrolments/1/approve': () => [409, { error: 'invalid_state' }],
+      'GET /api/v1/admin/gombos/offers': () => [403, { detail: 'forbidden' }],
     })
     const s = await freshSession()
-    await s.signIn({ ...login, context: 'petitgombo_admin' })
-    await expect(s.petitgomboCall('/api/v1/admin/petitgombo/staff', { method: 'POST', body: {} })).rejects.toMatchObject({ status: 409, code: 'username_taken' })
-    await expect(s.petitgomboCall('/api/v1/admin/petitgombo/enrolments/1/approve', { method: 'POST' })).rejects.toMatchObject({ code: 'invalid_state' })
-    await expect(s.petitgomboCall('/api/v1/admin/petitgombo/offers')).rejects.toMatchObject({ code: 'forbidden' })
+    await s.signIn({ ...login, context: 'gombos_admin' })
+    await expect(s.gombosCall('/api/v1/admin/gombos/staff', { method: 'POST', body: {} })).rejects.toMatchObject({ status: 409, code: 'username_taken' })
+    await expect(s.gombosCall('/api/v1/admin/gombos/enrolments/1/approve', { method: 'POST' })).rejects.toMatchObject({ code: 'invalid_state' })
+    await expect(s.gombosCall('/api/v1/admin/gombos/offers')).rejects.toMatchObject({ code: 'forbidden' })
   })
 
-  test('petitGombo photos bypass browser caches and send the audience token', async () => {
+  test('Gombos photos bypass browser caches and send the audience token', async () => {
     const calls = fakeAuth({
       'POST /v1/login': () => [200, pair('platform_admin')],
-      'GET /api/v1/admin/petitgombo/photo': () => [200, { image: true }],
+      'GET /api/v1/admin/gombos/photo': () => [200, { image: true }],
     })
     const s = await freshSession()
-    await s.signIn({ ...login, context: 'petitgombo_admin' })
-    const blob = await s.petitgomboPhoto('/api/v1/admin/petitgombo/photo')
+    await s.signIn({ ...login, context: 'gombos_admin' })
+    const blob = await s.gombosPhoto('/api/v1/admin/gombos/photo')
     expect(blob).toBeInstanceOf(Blob)
     expect(calls[1]).toMatchObject({ bearer: 'access-1', cache: 'no-store' })
   })

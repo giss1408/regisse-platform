@@ -52,7 +52,7 @@ export default function App({ authBase = AUTH_BASE }) {
   return (
     <div className="shell">
       <header className="top">
-      <strong className="brand">Console de l’équipe · {context === 'platform' ? 'Plateforme' : context === 'petitgombo_admin' ? 'petitGombo' : 'Fidelia'}</strong>
+      <strong className="brand">Console de l’équipe · {context === 'platform' ? 'Plateforme' : context === 'gombos_admin' ? 'Gombos' : 'Fidelia'}</strong>
         <nav>
           {sections.map((s) => (
             <a key={s.id} href={`#/${s.id}`} className={s === current ? 'active' : ''}>

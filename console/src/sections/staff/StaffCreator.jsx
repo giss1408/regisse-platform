@@ -7,7 +7,7 @@ const ROLES = {
   auth: ['support', 'admin', 'super_admin'],
   flariane: ['operator', 'viewer', 'pickup', 'super_admin'],
   fidelia: ['admin', 'agent', 'super_admin'],
-  petitgombo: ['platform_admin'],
+  gombos: ['platform_admin'],
   scolaris: ['platform_admin'],
   eventafrik: ['platform_admin'],
   supermarket: ['platform_admin'],
@@ -24,7 +24,7 @@ const ROLE_NOTES = {
   'fidelia/admin': 'Gère les opérations et les inscriptions Fidelia.',
   'fidelia/agent': 'Agent terrain Fidelia.',
   'fidelia/super_admin': 'Rôle le plus élevé de Fidelia.',
-  'petitgombo/platform_admin': 'Gère le back-office petitGombo. Ce compte est distinct du personnel mobile local.',
+  'gombos/platform_admin': 'Gère le back-office Gombos. Ce compte est distinct du personnel mobile local.',
   'scolaris/platform_admin': 'Gère les opérations et le relais Scolaris.',
   'eventafrik/platform_admin': 'Gère les opérations EventAfrik.',
   'supermarket/platform_admin': 'Gère les opérations Supermarket.',
@@ -33,7 +33,7 @@ const ROLE_NOTES = {
 export default function StaffCreator() {
   const [name, setName] = useState('')
   const [contact, setContact] = useState('')
-  const [product, setProduct] = useState('petitgombo')
+  const [product, setProduct] = useState('gombos')
   const [role, setRole] = useState('platform_admin')
   const [created, setCreated] = useState(null)
   const action = useAction()

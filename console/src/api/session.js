@@ -13,7 +13,7 @@ export function resolveAuthBase(env) {
 }
 export const AUTH_BASE = resolveAuthBase(import.meta.env)
 export const FIDELIA_API_BASE = (import.meta.env.VITE_FIDELIA_API_BASE || (import.meta.env.DEV ? 'http://localhost:8000' : '')).trim().replace(/\/+$/, '')
-export const PETITGOMBO_API_BASE = (import.meta.env.VITE_PETITGOMBO_API_BASE || (import.meta.env.DEV ? 'http://localhost:8000' : '')).trim().replace(/\/+$/, '')
+export const GOMBOS_API_BASE = (import.meta.env.VITE_GOMBOS_API_BASE || (import.meta.env.DEV ? 'http://localhost:8000' : '')).trim().replace(/\/+$/, '')
 
 const REFRESH_KEY = 'regisse-console-refresh'
 const CONTEXT_KEY = 'regisse-console-context'
@@ -21,7 +21,7 @@ export const SESSION_CONTEXTS = Object.freeze({
   platform: { label: 'Plateforme', product: 'auth', app: 'admin', requiresTotp: true },
   fidelia_admin: { label: 'Fidelia — administration', product: 'fidelia', app: 'admin', requiresTotp: true },
   fidelia_agent: { label: 'Fidelia — agent terrain', product: 'fidelia', app: 'agent', requiresTotp: false },
-  petitgombo_admin: { label: 'petitGombo — administration', product: 'petitgombo', app: 'admin', requiresTotp: true },
+  gombos_admin: { label: 'Gombos — administration', product: 'gombos', app: 'admin', requiresTotp: true },
 })
 let accessToken = null
 let role = null
@@ -112,7 +112,7 @@ async function decode(response) {
     body = null
   }
   if (response.ok) return body
-  // `auth` and DRF answer { detail }; petitGombo's own errors answer { error }.
+  // `auth` and DRF answer { detail }; Gombos' own errors answer { error }.
   const detail = body && (body.detail ?? body.error)
   if (typeof detail === 'string') throw new ApiError(response.status, detail)
   throw new ApiError(response.status, Array.isArray(detail) ? 'invalid_input' : `http_${response.status}`)
@@ -266,32 +266,32 @@ export async function fideliaCall(path, options = {}, attempt = { renewed: false
   }
 }
 
-export async function petitgomboCall(path, options = {}, attempt = { renewed: false, steppedUp: false }) {
-  if (context !== 'petitgombo_admin') throw new ApiError(403, 'wrong_context')
-  if (!PETITGOMBO_API_BASE) throw new ApiError(0, 'petitgombo_not_configured')
+export async function gombosCall(path, options = {}, attempt = { renewed: false, steppedUp: false }) {
+  if (context !== 'gombos_admin') throw new ApiError(403, 'wrong_context')
+  if (!GOMBOS_API_BASE) throw new ApiError(0, 'gombos_not_configured')
   if (!accessToken && !(await renew())) throw new ApiError(401, 'expired')
   try {
-    return await productRequest(PETITGOMBO_API_BASE, path, options)
+    return await productRequest(GOMBOS_API_BASE, path, options)
   } catch (e) {
     if (e.status === 401 && !attempt.renewed) {
-      if (await renew()) return petitgomboCall(path, options, { ...attempt, renewed: true })
+      if (await renew()) return gombosCall(path, options, { ...attempt, renewed: true })
       throw e
     }
     if (e.status === 403 && e.code === 'step_up_required' && !attempt.steppedUp) {
       await askStepUp()
-      return petitgomboCall(path, options, { ...attempt, steppedUp: true })
+      return gombosCall(path, options, { ...attempt, steppedUp: true })
     }
     throw e
   }
 }
 
-export async function petitgomboPhoto(path, attempt = { renewed: false, steppedUp: false }) {
-  if (context !== 'petitgombo_admin') throw new ApiError(403, 'wrong_context')
-  if (!PETITGOMBO_API_BASE) throw new ApiError(0, 'petitgombo_not_configured')
+export async function gombosPhoto(path, attempt = { renewed: false, steppedUp: false }) {
+  if (context !== 'gombos_admin') throw new ApiError(403, 'wrong_context')
+  if (!GOMBOS_API_BASE) throw new ApiError(0, 'gombos_not_configured')
   if (!accessToken && !(await renew())) throw new ApiError(401, 'expired')
   let response
   try {
-    response = await fetch(`${PETITGOMBO_API_BASE}${path}`, {
+    response = await fetch(`${GOMBOS_API_BASE}${path}`, {
       headers: { Authorization: `Bearer ${accessToken}` },
       cache: 'no-store',
     })
@@ -303,12 +303,12 @@ export async function petitgomboPhoto(path, attempt = { renewed: false, steppedU
     await decode(response)
   } catch (e) {
     if (e.status === 401 && !attempt.renewed) {
-      if (await renew()) return petitgomboPhoto(path, { ...attempt, renewed: true })
+      if (await renew()) return gombosPhoto(path, { ...attempt, renewed: true })
       throw e
     }
     if (e.status === 403 && e.code === 'step_up_required' && !attempt.steppedUp) {
       await askStepUp()
-      return petitgomboPhoto(path, { ...attempt, steppedUp: true })
+      return gombosPhoto(path, { ...attempt, steppedUp: true })
     }
     throw e
   }

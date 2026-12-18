@@ -3,7 +3,7 @@ import { ErrorBox, Field } from '../../../ui.jsx'
 import { useAction } from '../../../useAction.js'
 import { api } from '../api.js'
 
-const BASE = '/api/v1/admin/petitgombo/catalogue'
+const BASE = '/api/v1/admin/gombos/catalogue'
 const EMPTY_CATEGORY = {
   id: null, name: '', duties: '', durations_minutes: '', suggested_pay_min: 1000,
   suggested_pay_max: 5000, active: true, position: 0,

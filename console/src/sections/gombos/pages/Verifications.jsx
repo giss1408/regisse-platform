@@ -4,7 +4,7 @@ import { useAction } from '../../../useAction.js'
 import { api, photo } from '../api.js'
 import PageControls from '../PageControls.jsx'
 
-const BASE = '/api/v1/admin/petitgombo/verifications'
+const BASE = '/api/v1/admin/gombos/verifications'
 const LABELS = {
   submitted: 'Envoyée',
   in_review: 'En cours de vérification',

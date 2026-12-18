@@ -32,9 +32,9 @@ creates, resets or switches off a `support` account: that last action is how a l
 
 Fidelia's backend enrols its own `merchant`, `cashier` and `agent` through the service key (`service_staff_roles`); its `admin` and `super_admin` are created only by a `super_admin` of `auth`.
 
-## petitGombo console
+## Gombos console
 
-The petitGombo back office signs in to `product=petitgombo`, `app=admin`, as `platform_admin`, with an authenticator code. This role is
-created by an `auth` super admin and is separate from petitGombo's local mobile staff accounts and their device approval.
-The petitGombo API uses `AUTH_SERVICE_KEYS_JSON` for live session introspection; its service key must match `SSO_SERVICE_KEY` on the product
+The Gombos back office signs in to `product=gombos`, `app=admin`, as `platform_admin`, with an authenticator code. This role is
+created by an `auth` super admin and is separate from Gombos's local mobile staff accounts and their device approval.
+The Gombos API uses `AUTH_SERVICE_KEYS_JSON` for live session introspection; its service key must match `SSO_SERVICE_KEY` on the product
 backend. Introspection includes the signed app, authenticator proof, authentication time and temporary-password state.

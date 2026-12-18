@@ -16,7 +16,7 @@ os.environ.update(
         "AUTH_HASH_KEY": base64.b64encode(b"h" * 32).decode(),
         "AUTH_RATE_LIMIT_STORAGE": "memory://",
         "AUTH_METRICS_TOKEN": "metrics-test-token",
-        "AUTH_SERVICE_KEYS_JSON": '{"flariane": "svc-flariane-key", "petitgombo": "svc-petitgombo-key"}',
+        "AUTH_SERVICE_KEYS_JSON": '{"flariane": "svc-flariane-key", "gombos": "svc-gombos-key"}',
     }
 )
 

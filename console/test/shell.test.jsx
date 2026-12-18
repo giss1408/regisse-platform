@@ -42,7 +42,7 @@ describe('shell', () => {
     expect(await screen.findByRole('link', { name: 'Créer un compte' })).toBeTruthy()
   })
 
-  test('the global creator requires fresh proof and shows one-time petitGombo credentials', async () => {
+  test('the global creator requires fresh proof and shows one-time Gombos credentials', async () => {
     const calls = fakeAuth({
       'POST /v1/login': () => [200, pair('super_admin')],
       'POST /v1/step-up': () => [200, { access_token: 'access-fresh' }],
@@ -69,7 +69,7 @@ describe('shell', () => {
     expect(screen.getByText('once-key')).toBeTruthy()
     expect(calls.find((call) => call.path === '/v1/admin/staff').body).toEqual({
       display_name: 'Awa Admin',
-      product: 'petitgombo',
+      product: 'gombos',
       role: 'platform_admin',
       phone: '+2250700000002',
     })
@@ -78,11 +78,11 @@ describe('shell', () => {
     expect(screen.queryByText('once-key')).toBeNull()
   })
 
-  test('petitGombo admin sees only the petitGombo back office', async () => {
+  test('Gombos admin sees only the Gombos back office', async () => {
     const calls = fakeAuth({ 'POST /v1/login': () => [200, pair('platform_admin')] })
     render(<App />)
     const user = userEvent.setup()
-    await user.selectOptions(await screen.findByLabelText(/espace/i), 'petitgombo_admin')
+    await user.selectOptions(await screen.findByLabelText(/espace/i), 'gombos_admin')
     await user.type(screen.getByLabelText(/téléphone ou e-mail/i), '+2250700000001')
     await user.type(screen.getByLabelText(/mot de passe/i), 'a-password')
     await user.type(screen.getByLabelText(/code/i), '123456')
@@ -90,7 +90,7 @@ describe('shell', () => {
     expect(await screen.findByRole('heading', { name: 'Demandes d’enrôlement' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Personnel et appareils' })).toBeTruthy()
     expect(screen.queryByRole('link', { name: /personnes/i })).toBeNull()
-    expect(calls[0].body).toMatchObject({ product: 'petitgombo', app: 'admin' })
+    expect(calls[0].body).toMatchObject({ product: 'gombos', app: 'admin' })
   })
 
   test('Fidelia super admin gets only the Fidelia administration screens', async () => {

@@ -14,7 +14,7 @@ describe('hosting file', () => {
 
   test('every product API the console calls is allowed to connect, and to serve images where it serves photos', () => {
     const hosts = (list) => list.filter((entry) => entry.startsWith('https://'))
-    expect(hosts(directive('connect-src'))).toEqual(expect.arrayContaining(['https://petitgombo-api.staging.regisse.com']))
-    expect(directive('img-src')).toEqual(expect.arrayContaining(['blob:', 'https://petitgombo-api.staging.regisse.com']))
+    expect(hosts(directive('connect-src'))).toEqual(expect.arrayContaining(['https://gombos-api.staging.regisse.com']))
+    expect(directive('img-src')).toEqual(expect.arrayContaining(['blob:', 'https://gombos-api.staging.regisse.com']))
   })
 })

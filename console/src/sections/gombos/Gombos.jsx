@@ -1,4 +1,4 @@
-import { PETITGOMBO_API_BASE } from '../../api/session.js'
+import { GOMBOS_API_BASE } from '../../api/session.js'
 import Catalogue from './pages/Catalogue.jsx'
 import Enrolments from './pages/Enrolments.jsx'
 import Offers from './pages/Offers.jsx'
@@ -21,18 +21,18 @@ const PAGES = {
   staff: Staff,
 }
 
-export default function PetitGombo() {
-  if (!PETITGOMBO_API_BASE) {
-    return <p className="error" role="alert">Cette version n’a pas l’adresse de l’API petitGombo. Le site doit être construit avec VITE_PETITGOMBO_API_BASE.</p>
+export default function Gombos() {
+  if (!GOMBOS_API_BASE) {
+    return <p className="error" role="alert">Cette version n’a pas l’adresse de l’API Gombos. Le site doit être construit avec VITE_GOMBOS_API_BASE.</p>
   }
-  const hash = window.location.hash || '#/petitgombo/enrolments'
+  const hash = window.location.hash || '#/gombos/enrolments'
   const tab = hash.split('/')[2]
   const Page = PAGES[tab] || Enrolments
   return (
-    <div className="petitgombo">
-      <nav className="petitgombo-nav" aria-label="petitGombo">
+    <div className="gombos">
+      <nav className="gombos-nav" aria-label="Gombos">
         {NAV.map(([id, label]) => (
-          <a key={id} href={`#/petitgombo/${id}`} className={tab === id ? 'active' : ''}>
+          <a key={id} href={`#/gombos/${id}`} className={tab === id ? 'active' : ''}>
             {label}
           </a>
         ))}

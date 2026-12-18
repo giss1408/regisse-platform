@@ -4,7 +4,7 @@ import { useAction } from '../../../useAction.js'
 import { api } from '../api.js'
 import PageControls from '../PageControls.jsx'
 
-const BASE = '/api/v1/admin/petitgombo'
+const BASE = '/api/v1/admin/gombos'
 const GROUPS = [
   ['enrolment_agent', 'Enrôlements'],
   ['verification_agent', 'Vérifications'],
