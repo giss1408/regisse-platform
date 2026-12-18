@@ -39,6 +39,10 @@ echo "$OUT" | grep -qF -e "$S1" -e "svc-key-for-x" && bad "a secret was printed"
 echo "$OUT" | grep -q "EMPTY OR UNRESOLVED" && bad "unexpected unresolved: $OUT" || ok "everything resolved: the summary says so"
 printf 'X_MISSING=${NOPE}\n' >> "$T/defaults"
 M | grep -q "EMPTY OR UNRESOLVED: X_MISSING" && ok "an unresolved variable is reported, never silently empty" || bad "unresolved"
+# ---- @random-fernet: the url-safe base64 a Fernet key needs (standard base64 can hold + and /, which Fernet refuses)
+printf 'X_FER=@random-fernet\n' > "$T/defaults"; rm -f "$T/out.env"; O=$(M); F1=$(get "$T/out.env" X_FER)
+python3 -c 'import base64,re,sys; k=sys.argv[1]; assert re.fullmatch(r"[A-Za-z0-9_-]{43}=", k), k; assert len(base64.urlsafe_b64decode(k))==32' "$F1" 2>/dev/null && ok "@random-fernet is url-safe base64 of 32 bytes" || bad "fernet: $F1"
+M >/dev/null; [ "$(get "$T/out.env" X_FER)" = "$F1" ] && ok "...and a second run keeps it" || bad "fernet kept"
 # ---- @random-b64: for services that require base64 of 32 bytes
 printf 'X_B64=@random-b64\nX_KEEP=@keep\n' > "$T/defaults"; rm -f "$T/out.env"; O=$(M)
 B1=$(get "$T/out.env" X_B64)

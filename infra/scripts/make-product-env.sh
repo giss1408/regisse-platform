@@ -3,7 +3,7 @@
 #   infra/secrets/<name>.env          database, redis, public host (written by new-product.sh)
 #   infra/secrets/<name>.hooks.env    the number-change hook key (written by wire-hooks.sh), optional
 #   infra/secrets/<name>.generated.env  secrets this script generated (`KEY=@random` in the defaults file), created once and kept
-#   --defaults <file>                 the product's own settings; `KEY=@random` (64 hex) or `KEY=@random-b64` (base64 of 32 bytes) makes a
+#   --defaults <file>                 the product's own settings; `KEY=@random` (64 hex) or `KEY=@random-b64` (base64 of 32 bytes) or `KEY=@random-fernet` (the url-safe form a Fernet key needs) makes a
 #                                     secret once; `KEY=@keep` keeps what another script wrote into <dest>; ${VAR} is expanded from the files above and from
 #                                     URL_SCHEME, PORT_SUFFIX (from infra/.env) and SERVICE_KEY (the product's key in auth/.env.platform)
 # usage: make-product-env.sh <name> <dest> --defaults <file>        (re-running keeps every generated secret; the output is mode 600)
@@ -60,7 +60,10 @@ for raw in open(defaults).read().splitlines():
         continue
     if v.startswith("@random"):
         if k not in gen:
-            gen[k] = newly[k] = base64.b64encode(secrets.token_bytes(32)).decode() if v == "@random-b64" else secrets.token_hex(32)
+            raw32 = secrets.token_bytes(32)
+            gen[k] = newly[k] = (base64.b64encode(raw32).decode() if v == "@random-b64"
+                                 else base64.urlsafe_b64encode(raw32).decode() if v == "@random-fernet"
+                                 else secrets.token_hex(32))
         v = gen[k]
     else:
         v = string.Template(v).safe_substitute(ctx)
