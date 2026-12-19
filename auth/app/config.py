@@ -64,6 +64,14 @@ DEFAULT_PRODUCTS: dict = {
         "top_admin_roles": ["platform_admin"],
         "service_staff_roles": ["director", "accountant", "secretary", "teacher"],
     },
+    # Tax estimates for Côte d'Ivoire (dani). Taxpayers sign up themselves, phone-first (for WhatsApp deadline reminders); dani has no staff, so it needs no staff endpoint.
+    "dani": {
+        "apps": {"taxpayer": ["taxpayer"]},
+        "self_register": {"app": "taxpayer", "role": "taxpayer"},
+        "totp_roles": [],
+        "admin_roles": [],  # explicit: nobody administers dani through auth (the default would name super_admin and admin)
+        "top_admin_roles": [],
+    },
     # Events (weddings, baptisms, funerals, corporate) for Côte d'Ivoire, Cameroon, Senegal. Organizers (and the vendors, who are organizers with a
     # vendor profile in the product) sign up themselves, phone-first. The product's committee seats are linked by phone number inside the product,
     # so it needs no staff endpoint. The team (`platform_admin`, authenticator code required) runs the relay and verifies vendors.
